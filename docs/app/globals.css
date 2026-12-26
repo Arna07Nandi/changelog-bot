@@ -136,7 +136,7 @@ button { color: inherit; }
 .version { margin-left: auto; font-variant-numeric: tabular-nums; }
 .scrim { display: none; }
 
-.main-content { width: min(100%, 1056px); margin: 0 auto; padding: 46px 24px 24px; }
+.main-content { width: min(100%, 1056px); margin: 0 auto; padding: 46px 24px 82px; }
 .hero { display: flex; flex-direction: column; align-items: center; padding: 0 0 56px; text-align: center; }
 .hero-logo { display: block; width: 180px; height: auto; margin: 0 0 20px; }
 .hero-title { max-width: 840px; margin: 0; color: var(--accent); font-size: 20px; font-weight: 400; line-height: 1.6; }
@@ -170,14 +170,15 @@ h2 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.025em; line
 .code-tabs-frame { border-color: var(--accent); background: var(--code); }
 .file-icon { color: var(--accent); font-size: 14px; }
 .markdown-block { overflow-x: auto; margin: 0; padding: 16px; color: var(--code-ink); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; line-height: 1.8; tab-size: 2; white-space: pre; }
-.page-footer { display: flex; justify-content: space-between; padding: 18px 0 0; color: var(--muted); font-size: 11px; }
+.page-footer { position: fixed; inset: auto 0 0; z-index: 25; display: flex; justify-content: space-between; width: min(100%, 1056px); margin: 0 auto; padding: 12px 24px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: color-mix(in srgb, var(--page) 94%, transparent); backdrop-filter: blur(8px); color: var(--muted); font-size: 11px; }
 
 @media (max-width: 760px) {
   .brand img { width: 112px; }
   .topbar-links { gap: 10px; }
   .sidebar { width: min(300px, 84vw); padding: 26px 18px 18px; }
   .scrim { position: fixed; inset: 56px 0 0; z-index: 30; display: block; width: 100%; border: 0; background: rgb(0 0 0 / 52%); }
-  .main-content { padding: 40px 20px 22px; }
+  .main-content { padding: 40px 20px 82px; }
+  .page-footer { padding-right: 20px; padding-left: 20px; }
   .hero { padding-bottom: 40px; }
   .hero-logo { width: 150px; margin-bottom: 18px; }
   .hero-title { font-size: 20px; }

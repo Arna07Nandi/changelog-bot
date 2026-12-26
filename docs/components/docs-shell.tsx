@@ -48,7 +48,7 @@ export function DocsShell({ children, currentPage }: DocsShellProps) {
         >
           {children}
           <footer className='page-footer'>
-            <span>Built by Necoz</span>
+            <span>💚 by Necoz</span>
             <a href='https://github.com/necoz-oss/changelog-bot'>GitHub ↗</a>
           </footer>
         </main>
