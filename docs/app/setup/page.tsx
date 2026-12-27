@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
+import { CodeBlock } from '@/components/code/code-block';
 import { CodeTabs } from '@/components/code/code-tabs';
+import { CopyButton } from '@/components/code/copy-button';
 import { DocsShell } from '@/components/docs-shell';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
@@ -93,6 +95,34 @@ const setupMethods = [
   },
 ];
 
+type WorkflowCodeProps = {
+  code: string;
+  copyLabel: string;
+};
+
+function WorkflowCode({ code, copyLabel }: WorkflowCodeProps) {
+  return (
+    <Card className='workflow-code-card overflow-hidden'>
+      <CardHeader className='workflow-code-header'>
+        <CardTitle className='workflow-code-title'>
+          <span className='file-icon' aria-hidden='true'>
+            ◫
+          </span>
+          changelog.yml
+        </CardTitle>
+        <CopyButton text={code} aria-label={copyLabel} />
+      </CardHeader>
+      <CardContent className='workflow-code-content'>
+        <CodeBlock
+          code={code}
+          language='yaml'
+          className='workflow-code-block'
+        />
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function SetupPage() {
   return (
     <DocsShell currentPage='setup'>
@@ -168,18 +198,9 @@ export default function SetupPage() {
             trigger the workflow.
           </li>
         </ol>
-        <CodeTabs
-          items={[
-            {
-              value: 'workflow',
-              label: 'changelog.yml',
-              language: 'yaml',
-              code: actionWorkflow,
-              copy: { ariaLabel: 'Copy GitHub Action workflow' },
-            },
-          ]}
-          ariaLabel='GitHub Action workflow example'
-          className='setup-code-tabs'
+        <WorkflowCode
+          code={actionWorkflow}
+          copyLabel='Copy GitHub Action workflow'
         />
         <p className='setup-note'>
           The Action opens a changelog pull request after a release is
@@ -201,18 +222,9 @@ export default function SetupPage() {
           same changelog setup. Add this caller workflow to each repository and
           keep their release triggers and permissions there.
         </p>
-        <CodeTabs
-          items={[
-            {
-              value: 'workflow',
-              label: 'changelog.yml',
-              language: 'yaml',
-              code: reusableWorkflow,
-              copy: { ariaLabel: 'Copy reusable workflow example' },
-            },
-          ]}
-          ariaLabel='Reusable workflow example'
-          className='setup-code-tabs'
+        <WorkflowCode
+          code={reusableWorkflow}
+          copyLabel='Copy reusable workflow example'
         />
         <p className='setup-note'>
           The caller maps its repository token to <code>REPO_TOKEN</code>; the
