@@ -24,7 +24,6 @@ export function Sidebar({ open, currentPage, onNavigate }: SidebarProps) {
       aria-hidden={!open}
       inert={!open}
     >
-      <p className='sidebar-label'>Documentation</p>
       <nav aria-label='Documentation navigation'>
         {navigation.map((item) => {
           if ('disabled' in item) {
