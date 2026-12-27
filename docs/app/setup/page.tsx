@@ -13,16 +13,6 @@ export const metadata: Metadata = {
 
 const cliExamples = [
   {
-    value: 'npm',
-    label: 'npm',
-    language: 'bash',
-    code: [
-      'npm install --save-dev @nyaomaru/changelog-bot@0.14.1',
-      'npx changelog-bot --release-tag HEAD --release-name 0.14.2-preview --no-ai --dry-run',
-    ].join('\n'),
-    copy: { ariaLabel: 'Copy npm CLI example' },
-  },
-  {
     value: 'pnpm',
     label: 'pnpm',
     language: 'bash',
@@ -31,6 +21,36 @@ const cliExamples = [
       'pnpm exec changelog-bot --release-tag HEAD --release-name 0.14.2-preview --no-ai --dry-run',
     ].join('\n'),
     copy: { ariaLabel: 'Copy pnpm CLI example' },
+  },
+  {
+    value: 'npm',
+    label: 'npm',
+    language: 'bash',
+    code: [
+      'npm install --save-dev @nyaomaru/changelog-bot@0.14.1',
+      'npm exec -- changelog-bot --release-tag HEAD --release-name 0.14.2-preview --no-ai --dry-run',
+    ].join('\n'),
+    copy: { ariaLabel: 'Copy npm CLI example' },
+  },
+  {
+    value: 'bun',
+    label: 'bun',
+    language: 'bash',
+    code: [
+      'bun add --dev @nyaomaru/changelog-bot@0.14.1',
+      'bun run changelog-bot --release-tag HEAD --release-name 0.14.2-preview --no-ai --dry-run',
+    ].join('\n'),
+    copy: { ariaLabel: 'Copy bun CLI example' },
+  },
+  {
+    value: 'yarn',
+    label: 'yarn',
+    language: 'bash',
+    code: [
+      'yarn add --dev @nyaomaru/changelog-bot@0.14.1',
+      'yarn run changelog-bot --release-tag HEAD --release-name 0.14.2-preview --no-ai --dry-run',
+    ].join('\n'),
+    copy: { ariaLabel: 'Copy yarn CLI example' },
   },
 ] as const;
 
@@ -162,7 +182,7 @@ export default function SetupPage() {
         </p>
         <CodeTabs
           items={cliExamples}
-          ariaLabel='CLI install and dry-run commands'
+          ariaLabel='CLI install and dry-run commands by package manager'
         />
         <p className='setup-note'>
           This no-AI dry run prints the proposed changelog to the terminal. It
