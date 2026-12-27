@@ -6,7 +6,7 @@ import { Sidebar } from '@/components/navigation/sidebar';
 
 type DocsShellProps = {
   children: ReactNode;
-  currentPage: 'home' | 'introduction';
+  currentPage: 'home' | 'introduction' | 'setup';
 };
 
 export function DocsShell({ children, currentPage }: DocsShellProps) {

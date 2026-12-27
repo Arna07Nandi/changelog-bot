@@ -2,14 +2,14 @@ import Link from 'next/link';
 
 type SidebarProps = {
   open: boolean;
-  currentPage: 'home' | 'introduction';
+  currentPage: 'home' | 'introduction' | 'setup';
   onNavigate: () => void;
 };
 
 const navigation = [
   { label: 'Home', href: '/', page: 'home' },
   { label: 'Introduction', href: '/introduction', page: 'introduction' },
-  { label: 'Setup', disabled: true },
+  { label: 'Setup', href: '/setup', page: 'setup' },
   { label: 'Usage', disabled: true },
   { label: 'Configuration', disabled: true },
   { label: 'Guides', disabled: true },
