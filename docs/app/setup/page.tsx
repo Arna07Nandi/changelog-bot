@@ -200,7 +200,7 @@ export default function SetupPage() {
         <div className='section-heading'>
           <h2 id='github-action-title'>GitHub Action</h2>
         </div>
-        <ol className='setup-steps'>
+        <ul className='setup-steps'>
           <li>
             Create <code>.github/workflows/changelog.yml</code> in your
             repository.
@@ -217,7 +217,7 @@ export default function SetupPage() {
             Provide GitHub authentication and publish a GitHub release to
             trigger the workflow.
           </li>
-        </ol>
+        </ul>
         <WorkflowCode
           code={actionWorkflow}
           copyLabel='Copy GitHub Action workflow'
