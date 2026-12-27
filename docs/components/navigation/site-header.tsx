@@ -5,14 +5,9 @@ import Link from 'next/link';
 type SiteHeaderProps = {
   sidebarOpen: boolean;
   onToggleSidebar: () => void;
-  onToggleTheme: () => void;
 };
 
-export function SiteHeader({
-  sidebarOpen,
-  onToggleSidebar,
-  onToggleTheme,
-}: SiteHeaderProps) {
+export function SiteHeader({ sidebarOpen, onToggleSidebar }: SiteHeaderProps) {
   return (
     <header className='topbar'>
       <div className='topbar-start'>
@@ -39,14 +34,6 @@ export function SiteHeader({
       </div>
       <div className='topbar-links'>
         <a href='https://github.com/necoz-oss/changelog-bot'>GitHub</a>
-        <button
-          className='icon-button theme-toggle'
-          type='button'
-          onClick={onToggleTheme}
-          aria-label='Toggle color theme'
-        >
-          <span aria-hidden='true'>◐</span>
-        </button>
       </div>
     </header>
   );

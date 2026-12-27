@@ -17,14 +17,7 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang='en' className={sourceSans3.variable} suppressHydrationWarning>
-      <head>
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `try { document.documentElement.dataset.theme = localStorage.getItem("theme") || "dark"; } catch { document.documentElement.dataset.theme = "dark"; }`,
-          }}
-        />
-      </head>
+    <html lang='en' className={sourceSans3.variable}>
       <body>{children}</body>
     </html>
   );

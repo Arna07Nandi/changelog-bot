@@ -12,19 +12,11 @@ type DocsShellProps = {
 export function DocsShell({ children, currentPage }: DocsShellProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  function toggleTheme() {
-    const root = document.documentElement;
-    const nextTheme = root.dataset.theme === 'dark' ? 'light' : 'dark';
-    root.dataset.theme = nextTheme;
-    window.localStorage.setItem('theme', nextTheme);
-  }
-
   return (
     <div className='site-frame'>
       <SiteHeader
         sidebarOpen={sidebarOpen}
         onToggleSidebar={() => setSidebarOpen((open) => !open)}
-        onToggleTheme={toggleTheme}
       />
 
       <div className='page-layout'>
