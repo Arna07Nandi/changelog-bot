@@ -83,8 +83,9 @@ export default function IntroductionPage() {
           <h2 id='workflow-title'>Let changelog-bot maintain your changelog</h2>
         </div>
         <p className='section-description'>
-          changelog-bot automates CHANGELOG.md maintenance and prepares a
-          changelog pull request for human review.
+          Set it up once, and let changelog-bot prepare your changelog for every
+          release. It automates recurring CHANGELOG.md updates, so you do less
+          repetitive editing and keep control through pull request reviews.
         </p>
         <ol className='intro-workflow' aria-label='Changelog-bot workflow'>
           <li className='intro-workflow-card intro-workflow-sources'>
@@ -97,8 +98,8 @@ export default function IntroductionPage() {
           <li className='intro-workflow-card'>Human review</li>
         </ol>
         <p className='intro-workflow-note'>
-          Generation is deterministic-first. Optional AI enrichment can add
-          context and WHY notes when the available evidence supports them.
+          Generation is deterministic-first. AI enrichment is optional, and WHY
+          notes are opt-in.
         </p>
       </section>
 
