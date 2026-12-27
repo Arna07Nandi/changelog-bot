@@ -58,17 +58,18 @@ button { color: inherit; }
   background: color-mix(in srgb, var(--page) 84%, transparent);
   backdrop-filter: blur(8px);
 }
-.topbar-start { display: flex; align-items: center; gap: 8px; }
-.site-title { margin: 0; font-size: inherit; font-weight: inherit; line-height: 1; }
+.topbar-start { display: flex; align-items: center; align-self: stretch; gap: 8px; }
+.site-title { display: flex; align-items: center; height: 100%; margin: 0; font-size: inherit; font-weight: inherit; line-height: 1; }
 .brand {
-  display: inline-flex;
+  display: flex;
   align-items: center;
+  height: 100%;
   gap: 10px;
   font-size: 13px;
   font-weight: 600;
   letter-spacing: .01em;
 }
-.brand img { width: 124px; height: auto; }
+.brand img { display: block; width: 124px; height: auto; }
 .topbar-links { display: flex; align-items: center; gap: 16px; color: var(--muted); font-size: 13px; }
 .topbar-links a:hover, .page-footer a:hover { color: var(--ink); }
 .icon-button {
