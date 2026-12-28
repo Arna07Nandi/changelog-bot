@@ -115,8 +115,7 @@ function scoreCandidateMaterial(
   if (
     sections.some(
       (section) =>
-        (section.source === 'label-block' ||
-          section.source === 'inline-label') &&
+        section.source === 'label-block' &&
         STRONG_CANONICAL_SECTION_NAMES.has(section.name),
     )
   ) {

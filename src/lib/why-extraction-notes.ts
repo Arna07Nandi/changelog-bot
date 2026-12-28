@@ -144,7 +144,10 @@ export function appendWhyPreview(
   );
   if (!safeNotes.length) return prBody;
   const preview = safeNotes
-    .map((note) => `- #${note.prNumber}: ${whyLabel}: ${note.why}`)
+    .map(
+      (note) =>
+        `- #${note.prNumber}: ${whyLabel}: ${normalizeWhyText(note.why)}`,
+    )
     .join('\n');
   return `${prBody.trim()}\n\n### WHY preview\n\n${preview}`.trim();
 }
