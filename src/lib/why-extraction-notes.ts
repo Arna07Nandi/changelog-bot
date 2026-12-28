@@ -20,6 +20,92 @@ export type AcceptedWhyNotesResult = {
   skippedLowTrust: number;
 };
 
+function hasSafeInlineMarkdown(text: string): boolean {
+  let index = 0;
+  const delimiters: string[] = [];
+
+  while (index < text.length) {
+    if (text[index] === '\\') {
+      index += 2;
+      continue;
+    }
+
+    if (text[index] === '`') {
+      let end = index;
+      while (text[end] === '`') end++;
+      const marker = text.slice(index, end);
+      const closing = text.indexOf(marker, end);
+      if (closing < 0) return false;
+      index = closing + marker.length;
+      continue;
+    }
+
+    const pair = text.slice(index, index + 2);
+    if (pair === '**' || pair === '__') {
+      if (delimiters.at(-1) === pair) delimiters.pop();
+      else delimiters.push(pair);
+      index += 2;
+      continue;
+    }
+
+    const char = text[index];
+    if (char === '*' || char === '_') {
+      const previous = text[index - 1] ?? ' ';
+      const next = text[index + 1] ?? ' ';
+      const canOpen = !/\\s/.test(next);
+      const canClose = !/\\s/.test(previous);
+
+      if (
+        char === '_' &&
+        /[\\p{L}\\p{N}]/u.test(previous) &&
+        /[\\p{L}\\p{N}]/u.test(next)
+      ) {
+        index++;
+        continue;
+      }
+
+      if (canClose && delimiters.at(-1) === char) delimiters.pop();
+      else if (canOpen) delimiters.push(char);
+      index++;
+      continue;
+    }
+
+    index++;
+  }
+
+  if (delimiters.length) return false;
+
+  // A bracketed link must have a closing label and a balanced destination.
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === '\\') {
+      i++;
+      continue;
+    }
+    if (text[i] !== '[') continue;
+
+    const close = text.indexOf(']', i + 1);
+    if (close < 0) return false;
+    if (text[close + 1] === '(') {
+      let depth = 1;
+      let j = close + 2;
+      for (; j < text.length && depth; j++) {
+        if (text[j] === '\\') {
+          j++;
+          continue;
+        }
+        if (text[j] === '(') depth++;
+        if (text[j] === ')') depth--;
+      }
+      if (depth !== 0) return false;
+      i = j - 1;
+    } else {
+      i = close;
+    }
+  }
+
+  return true;
+}
+
 function normalizeWhyText(why: string): string {
   return why
     .replace(/\s+/g, ' ')
@@ -53,8 +139,11 @@ export function appendWhyPreview(
   notes: readonly WhyNote[],
   whyLabel: string,
 ): string {
-  if (!notes.length) return prBody;
-  const preview = notes
+  const safeNotes = notes.filter((note) =>
+    hasSafeInlineMarkdown(normalizeWhyText(note.why)),
+  );
+  if (!safeNotes.length) return prBody;
+  const preview = safeNotes
     .map((note) => `- #${note.prNumber}: ${whyLabel}: ${note.why}`)
     .join('\n');
   return `${prBody.trim()}\n\n### WHY preview\n\n${preview}`.trim();
@@ -141,7 +230,7 @@ export function acceptWhyNotes(
 
     const why = normalizeWhyText(providerResult.why);
     // WHY: Clipping a note can remove a qualification or reverse its meaning.
-    if (!why || why.length > 180) continue;
+    if (!why || why.length > 180 || !hasSafeInlineMarkdown(why)) continue;
     notes.push({
       ...providerResult,
       changeId: item.changeId,
