@@ -589,4 +589,41 @@ describe('why-preprocess', () => {
     );
     expect(result.item).toBeUndefined();
   });
+  test('preserves the CSS universal selector as inline code', () => {
+    const selector =
+      '`*, *::before, *::after { border-color: rgb(var(--primary)); }`';
+    const result = preprocessWhyPrBody(
+      target,
+      details({
+        body: [
+          '## Problem',
+          '',
+          `The selector ${selector} forced every default border to the primary token, so changing the border token had no effect.`,
+        ].join('\n'),
+      }),
+      { maxCharsPerPr: 800 },
+    );
+
+    const candidates = result.item?.candidates.join('\n') ?? '';
+    expect(candidates).toContain(selector);
+    expect(candidates).not.toContain('` , *::before');
+  });
+
+  test('recognizes a bold Problem label ending in a period', () => {
+    const problem =
+      'Several generated components were never used, increasing maintenance surface and allowing duplicate design tokens to drift.';
+
+    const result = preprocessWhyPrBody(
+      target,
+      details({
+        body: ['## Description', '', `**Problem.** ${problem}`].join('\n'),
+      }),
+      { maxCharsPerPr: 800 },
+    );
+
+    const candidates = result.item?.candidates.join('\n') ?? '';
+    expect(candidates).toContain(problem);
+    expect(candidates).not.toContain('Problem.**');
+    expect(result.item?.trustScore).toBeGreaterThanOrEqual(7);
+  });
 });
