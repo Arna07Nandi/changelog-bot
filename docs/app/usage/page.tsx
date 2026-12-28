@@ -74,10 +74,18 @@ function CommandSample({ title, description, code }: CommandSampleProps) {
           <CardTitle className='usage-command-title'>{title}</CardTitle>
           {description && <p>{description}</p>}
         </div>
-        <CopyButton text={code} aria-label={`Copy ${title} command`} />
       </CardHeader>
       <CardContent className='usage-command-content'>
-        <CodeBlock code={code} language='bash' className='usage-code-block' />
+        <div className='code-tabs-frame usage-code-frame flex w-full overflow-hidden border-t text-sm'>
+          <CodeBlock
+            code={code}
+            language='bash'
+            className='usage-code-block min-w-0 flex-1 border-0 rounded-none'
+          />
+          <div className='code-tabs-actions flex w-16 shrink-0 items-start justify-end p-2'>
+            <CopyButton text={code} aria-label={`Copy ${title} command`} />
+          </div>
+        </div>
       </CardContent>
     </Card>
   );
