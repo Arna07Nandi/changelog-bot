@@ -45,7 +45,7 @@ export default function HomePage() {
       <section className='hero' aria-labelledby='hero-title'>
         <img
           className='hero-logo'
-          src='/ChangelogBot_logo01.svg'
+          src='/ChangelogBot_logo01.gif'
           alt='changelog-bot'
         />
         <p className='hero-title' id='hero-title'>
