@@ -1,0 +1,221 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { CodeBlock } from '@/components/code/code-block';
+import { CopyButton } from '@/components/code/copy-button';
+import { DocsShell } from '@/components/docs-shell';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+
+export const metadata: Metadata = {
+  title: 'Usage | changelog-bot docs',
+  description:
+    'Preview, generate, and verify changelog updates with changelog-bot.',
+};
+
+const previewCommand = [
+  'pnpm dlx @nyaomaru/changelog-bot@0.14.1 \\',
+  '  --release-tag HEAD \\',
+  '  --release-name 1.2.0 \\',
+  '  --no-ai \\',
+  '  --dry-run',
+].join('\n');
+
+const destinationCommands = [
+  {
+    title: 'Pull Request',
+    description:
+      'Create a reviewable changelog PR. This is the default output.',
+    code: [
+      'pnpm dlx @nyaomaru/changelog-bot@0.14.1 \\',
+      '  --release-tag HEAD \\',
+      '  --release-name 1.2.0',
+    ].join('\n'),
+  },
+  {
+    title: 'File',
+    description: 'Write the generated entry directly to CHANGELOG.md.',
+    code: [
+      'pnpm dlx @nyaomaru/changelog-bot@0.14.1 \\',
+      '  --release-tag HEAD \\',
+      '  --release-name 1.2.0 \\',
+      '  --output file',
+    ].join('\n'),
+  },
+  {
+    title: 'Stdout',
+    description:
+      'Print only the new release section for another tool to consume.',
+    code: [
+      'pnpm dlx @nyaomaru/changelog-bot@0.14.1 \\',
+      '  --release-tag HEAD \\',
+      '  --release-name 1.2.0 \\',
+      '  --output stdout',
+    ].join('\n'),
+  },
+];
+
+const checkCommand = [
+  'pnpm dlx @nyaomaru/changelog-bot@0.14.1 \\',
+  '  --release-tag HEAD \\',
+  '  --release-name 1.2.0 \\',
+  '  --check',
+].join('\n');
+
+type CommandSampleProps = {
+  title: string;
+  description?: string;
+  code: string;
+};
+
+function CommandSample({ title, description, code }: CommandSampleProps) {
+  return (
+    <Card className='usage-command-card overflow-hidden'>
+      <CardHeader className='usage-command-header'>
+        <div className='usage-command-heading'>
+          <CardTitle className='usage-command-title'>{title}</CardTitle>
+          {description && <p>{description}</p>}
+        </div>
+        <CopyButton text={code} aria-label={`Copy ${title} command`} />
+      </CardHeader>
+      <CardContent className='usage-command-content'>
+        <CodeBlock code={code} language='bash' className='usage-code-block' />
+      </CardContent>
+    </Card>
+  );
+}
+
+const releaseWorkflow = [
+  'GitHub Release',
+  'changelog-bot',
+  'CHANGELOG.md Pull Request',
+  'Review & Merge',
+];
+
+export default function UsagePage() {
+  return (
+    <DocsShell currentPage='usage'>
+      <header className='usage-page-header'>
+        <h2>Usage</h2>
+        <p className='section-description'>
+          Use changelog-bot throughout your release workflow, from preview to
+          review.
+        </p>
+      </header>
+
+      <section
+        className='usage-section'
+        aria-labelledby='release-workflow-title'
+      >
+        <div className='section-heading'>
+          <h2 id='release-workflow-title'>Typical release workflow</h2>
+        </div>
+        <p className='section-description'>
+          A published release starts changelog generation. The result comes back
+          as a pull request, so your team reviews and merges the changelog.
+        </p>
+        <ol
+          className='intro-workflow usage-workflow'
+          aria-label='Typical release workflow'
+        >
+          {releaseWorkflow.map((step, index) => (
+            <li
+              className={`intro-workflow-card${index === 1 ? ' intro-workflow-bot' : ''}`}
+              key={step}
+            >
+              {step}
+            </li>
+          ))}
+        </ol>
+        <p className='usage-note'>
+          You keep control of every generated change through pull request
+          review.
+        </p>
+      </section>
+
+      <section className='usage-section' aria-labelledby='preview-title'>
+        <div className='section-heading'>
+          <h2 id='preview-title'>Preview changes</h2>
+        </div>
+        <p className='section-description'>
+          Run a local preview to inspect the proposed full changelog.{' '}
+          <code>--dry-run</code> does not modify files or create a pull request.
+        </p>
+        <CommandSample title='Local preview' code={previewCommand} />
+      </section>
+
+      <section className='usage-section' aria-labelledby='destination-title'>
+        <div className='section-heading'>
+          <h2 id='destination-title'>Choose an output destination</h2>
+        </div>
+        <p className='section-description'>
+          Choose where the generated release entry should go. Pull Request is
+          the default.
+        </p>
+        <div className='usage-destination-grid'>
+          {destinationCommands.map((destination) => (
+            <CommandSample
+              code={destination.code}
+              description={destination.description}
+              key={destination.title}
+              title={destination.title}
+            />
+          ))}
+        </div>
+        <p className='usage-note'>
+          Pull Request needs GitHub write access. File updates the changelog in
+          your working tree. Stdout writes only the new release section to
+          standard output; informational logs go to standard error.
+        </p>
+      </section>
+
+      <section className='usage-section' aria-labelledby='verify-title'>
+        <div className='section-heading'>
+          <h2 id='verify-title'>Verify your changelog</h2>
+        </div>
+        <p className='section-description'>
+          Use <code>--check</code> in CI to compare the committed changelog with
+          the generated result. It writes no files, creates no PR, and exits
+          non-zero when the changelog is missing or out of date.
+        </p>
+        <CommandSample title='CI check' code={checkCommand} />
+        <ul className='usage-list'>
+          <li>
+            <code>--output</code> selects a destination:{' '}
+            <code>pull-request</code>, <code>file</code>, or <code>stdout</code>
+            .
+          </li>
+          <li>
+            <code>--dry-run</code> and <code>--check</code> are execution modes;
+            neither is an output destination.
+          </li>
+          <li>
+            <code>--dry-run</code> (including <code>--dry-run-json-report</code>
+            ) requires the default Pull Request destination; it cannot be
+            combined with <code>--output file</code> or{' '}
+            <code>--output stdout</code>.
+          </li>
+          <li>
+            <code>--check</code> cannot be combined with either dry-run mode or
+            a non-default output destination. It never creates a PR.
+          </li>
+        </ul>
+      </section>
+
+      <section
+        className='usage-section usage-maintenance'
+        aria-labelledby='maintenance-title'
+      >
+        <div className='section-heading'>
+          <h2 id='maintenance-title'>Automatic maintenance</h2>
+        </div>
+        <p className='section-description'>
+          Once connected to your release workflow, changelog-bot prepares a
+          CHANGELOG.md update for each release, cutting repetitive manual
+          editing while leaving the final review to your team.
+        </p>
+        <p className='usage-note'>
+          <Link href='/setup'>Set up changelog-bot for your repository →</Link>
+        </p>
+      </section>
+    </DocsShell>
+  );
+}

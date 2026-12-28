@@ -2,7 +2,7 @@ import Link from 'next/link';
 
 type SidebarProps = {
   open: boolean;
-  currentPage: 'home' | 'introduction' | 'setup';
+  currentPage: 'home' | 'introduction' | 'setup' | 'usage';
   onNavigate: () => void;
 };
 
@@ -10,7 +10,7 @@ const navigation = [
   { label: 'Home', href: '/', page: 'home' },
   { label: 'Introduction', href: '/introduction', page: 'introduction' },
   { label: 'Setup', href: '/setup', page: 'setup' },
-  { label: 'Usage', disabled: true },
+  { label: 'Usage', href: '/usage', page: 'usage' },
   { label: 'Configuration', disabled: true },
   { label: 'Guides', disabled: true },
 ];
