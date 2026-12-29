@@ -65,6 +65,10 @@ export async function parseCliArgs(
       type: 'string',
       choices: [...AUDIENCES],
     })
+    .option('include-release-automation', {
+      type: 'boolean',
+      describe: 'Include automated changelog-generation and version-bump PRs',
+    })
     .option('heading-link-style', {
       type: 'string',
       choices: [...HEADING_LINK_STYLES],
@@ -123,6 +127,7 @@ export async function parseCliArgs(
     instructionsFile: parsed['instructions-file'],
     output: parsed.output as OutputDestination | undefined,
     audience: parsed.audience,
+    includeReleaseAutomation: parsed['include-release-automation'],
     headingLinkStyle: parsed['heading-link-style'],
     fullChangelog: parsed['full-changelog'],
     check: parsed.check,

@@ -53,6 +53,10 @@ export const CliConfigFileSchema = z
       .enum(AUDIENCES)
       .optional()
       .describe('Audience for generated changelog content (all|user).'),
+    includeReleaseAutomation: z
+      .boolean()
+      .optional()
+      .describe('Include automated changelog-generation and version-bump PRs.'),
     headingLinkStyle: z
       .enum(HEADING_LINK_STYLES)
       .optional()

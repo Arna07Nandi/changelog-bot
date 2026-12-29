@@ -43,6 +43,7 @@ import type {
 import type { CategoryAssignments } from '@/types/changelog.js';
 import { validateReleaseResult } from '@/utils/release-validation.js';
 import { filterReleaseDraftByAudience } from '@/utils/audience-filter.js';
+import { excludeReleaseAutomationChanges } from '@/utils/release-automation-filter.js';
 
 const isIncompleteClassificationError = isInstanceOf(
   IncompleteClassificationError,
@@ -140,8 +141,26 @@ export async function buildOutputFromReleaseNotes(
     );
     usedPullRequestMetadata = releaseChanges.length > 0;
   }
+  // WHY: Remove known release bookkeeping before metadata enrichment, sub-change
+  // expansion, and classification so it cannot reach providers or rendering.
+  if (!params.includeReleaseAutomation) {
+    const previousExclusionCount = excludedChanges.length;
+    releaseChanges = excludeReleaseAutomationChanges(
+      releaseChanges,
+      excludedChanges,
+    );
+    for (const exclusion of excludedChanges.slice(previousExclusionCount)) {
+      if (exclusion.detail) fallbackReasons.push(exclusion.detail);
+    }
+  }
   const hasAdditionalSections = Boolean(parsedRelease.sections?.length);
-  if (!releaseChanges.length && !hasAdditionalSections) return null;
+  if (
+    !releaseChanges.length &&
+    !hasAdditionalSections &&
+    parsedRelease.items.length === 0
+  ) {
+    return null;
+  }
 
   fallbackReasons.push(
     usedPullRequestMetadata
