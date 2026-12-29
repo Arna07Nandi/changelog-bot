@@ -434,17 +434,21 @@ export default function ConfigurationPage() {
             <CardTitle className='workflow-code-title'>
               changelog-bot.config.json
             </CardTitle>
-            <CopyButton
-              text={configExample}
-              aria-label='Copy configuration example'
-            />
           </CardHeader>
           <CardContent className='config-code-content'>
-            <CodeBlock
-              code={configExample}
-              language='json'
-              className='config-code-block'
-            />
+            <div className='code-tabs-frame flex w-full overflow-hidden border-t text-sm'>
+              <CodeBlock
+                code={configExample}
+                language='json'
+                className='config-code-block min-w-0 flex-1 border-0 rounded-none'
+              />
+              <div className='code-tabs-actions flex w-16 shrink-0 items-start justify-end p-2'>
+                <CopyButton
+                  text={configExample}
+                  aria-label='Copy configuration example'
+                />
+              </div>
+            </div>
           </CardContent>
         </Card>
         <p className='config-callout'>

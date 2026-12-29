@@ -161,14 +161,18 @@ function CodeExample({
     <Card className='ai-code-card'>
       <CardHeader className='workflow-code-header'>
         <CardTitle className='workflow-code-title'>{title}</CardTitle>
-        <CopyButton text={code} aria-label={ariaLabel} />
       </CardHeader>
       <CardContent className='ai-workflow-content'>
-        <CodeBlock
-          code={code}
-          language={language}
-          className='ai-workflow-block'
-        />
+        <div className='code-tabs-frame flex w-full overflow-hidden border-t text-sm'>
+          <CodeBlock
+            code={code}
+            language={language}
+            className='ai-workflow-block min-w-0 flex-1 border-0 rounded-none'
+          />
+          <div className='code-tabs-actions flex w-16 shrink-0 items-start justify-end p-2'>
+            <CopyButton text={code} aria-label={ariaLabel} />
+          </div>
+        </div>
       </CardContent>
     </Card>
   );
@@ -345,17 +349,21 @@ export default function AiPage() {
             <CardTitle className='workflow-code-title'>
               .github/workflows/changelog.yml
             </CardTitle>
-            <CopyButton
-              text={actionWorkflow}
-              aria-label='Copy AI and WHY GitHub workflow'
-            />
           </CardHeader>
           <CardContent className='ai-workflow-content'>
-            <CodeBlock
-              code={actionWorkflow}
-              language='yaml'
-              className='ai-workflow-block'
-            />
+            <div className='code-tabs-frame flex w-full overflow-hidden border-t text-sm'>
+              <CodeBlock
+                code={actionWorkflow}
+                language='yaml'
+                className='ai-workflow-block min-w-0 flex-1 border-0 rounded-none'
+              />
+              <div className='code-tabs-actions flex w-16 shrink-0 items-start justify-end p-2'>
+                <CopyButton
+                  text={actionWorkflow}
+                  aria-label='Copy AI and WHY GitHub workflow'
+                />
+              </div>
+            </div>
           </CardContent>
         </Card>
         <p className='ai-note'>

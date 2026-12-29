@@ -500,7 +500,6 @@ h2 {
   justify-content: space-between;
   gap: 12px;
   padding: 10px 12px 10px 16px;
-  border-bottom: 1px solid var(--line);
 }
 .workflow-code-title {
   display: flex;
@@ -666,7 +665,6 @@ h2 {
   justify-content: space-between;
   gap: 12px;
   padding: 10px 12px 10px 16px;
-  border-bottom: 1px solid var(--line);
 }
 .config-code-content {
   padding: 0;
