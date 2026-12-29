@@ -28,7 +28,7 @@ export function SiteHeader({ sidebarOpen, onToggleSidebar }: SiteHeaderProps) {
           </button>
           <h1 className='site-title'>
             <Link className='brand' href='/' aria-label='changelog-bot home'>
-              <img src='/ChangelogBot_logo02.svg' alt='changelog-bot' />
+              <img src='/ChangelogBot_logo_02.png' alt='changelog-bot' />
             </Link>
           </h1>
         </div>
