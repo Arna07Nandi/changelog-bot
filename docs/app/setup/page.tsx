@@ -206,20 +206,28 @@ export default function SetupPage() {
         </div>
         <ul className='setup-steps'>
           <li>
-            Create <code>.github/workflows/changelog.yml</code> in your
-            repository.
+            <span>
+              Create <code>.github/workflows/changelog.yml</code> in your
+              repository.
+            </span>
           </li>
           <li>
-            Check out the full Git history and grant write access to contents
-            and pull requests.
+            <span>
+              Check out the full Git history and grant write access to contents
+              and pull requests.
+            </span>
           </li>
           <li>
-            Pin changelog-bot to a published version, then pass the release tag
-            and name.
+            <span>
+              Pin changelog-bot to a published version, then pass the release
+              tag and name.
+            </span>
           </li>
           <li>
-            Provide GitHub authentication and publish a GitHub release to
-            trigger the workflow.
+            <span>
+              Provide GitHub authentication and publish a GitHub release to
+              trigger the workflow.
+            </span>
           </li>
         </ul>
         <WorkflowCode
