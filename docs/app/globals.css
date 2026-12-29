@@ -322,6 +322,17 @@ h2 {
   gap: 14px;
   margin-top: 20px;
 }
+.intro-context-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 16px;
+}
+.intro-support-note {
+  margin: 14px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+}
 .intro-value-card {
   border-color: var(--line);
   box-shadow: none;
@@ -417,6 +428,8 @@ h2 {
   text-align: center;
 }
 .intro-closing h2 {
+  max-width: 900px;
+  margin: 0 auto;
   color: var(--accent);
   font-size: 25px;
 }
@@ -1032,6 +1045,14 @@ h2 {
     grid-template-columns: 1fr;
     gap: 10px;
     margin-top: 16px;
+  }
+  .intro-context-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+    margin-top: 14px;
+  }
+  .intro-support-note {
+    font-size: 13px;
   }
   .intro-workflow {
     flex-direction: column;
