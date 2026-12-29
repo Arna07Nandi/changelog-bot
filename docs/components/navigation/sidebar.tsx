@@ -12,7 +12,6 @@ const navigation = [
   { label: 'Setup', href: '/setup', page: 'setup' },
   { label: 'Usage', href: '/usage', page: 'usage' },
   { label: 'Configuration', disabled: true },
-  { label: 'Guides', disabled: true },
 ];
 
 export function Sidebar({ open, currentPage, onNavigate }: SidebarProps) {
