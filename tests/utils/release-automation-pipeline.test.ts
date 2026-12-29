@@ -80,6 +80,55 @@ const pr599Title = 'docs(changelog): 1.18.1';
 const pr674Title = 'Release: 1.18.2';
 
 describe('release automation filtering through changelog generation', () => {
+  test('removes excluded automation commits and PRs from model input and output', async () => {
+    fetchPRInfo.mockResolvedValue({
+      status: 'success',
+      data: { number: 599, author: 'github-actions[bot]' },
+    });
+    const modelInputs = [];
+    const provider = makeProvider();
+    provider.generate = jest.fn(async (input) => {
+      modelInputs.push(input);
+      return {
+        changes: Object.fromEntries(
+          input.changes.map(({ id, category }) => [id, { category }]),
+        ),
+      };
+    });
+    const params = buildParams({
+      releaseBody: '',
+      customInstructions: 'Use concise wording.',
+      provider,
+      commitList: [
+        { sha: 'automation-599', subject: 'docs(changelog): 1.18.1' },
+        { sha: 'feature-700', subject: 'feat: add useful feature' },
+      ],
+      prs: '- docs(changelog): 1.18.1 (#599)\n- Add useful feature (#700)',
+      prMapBySha: { 'automation-599': [599], 'feature-700': [700] },
+      pullRequestsBySha: {
+        'automation-599': [
+          { number: 599, title: pr599Title, author: 'github-actions[bot]' },
+        ],
+        'feature-700': [
+          { number: 700, title: 'feat: add useful feature', author: 'alice' },
+        ],
+      },
+      changedFilesBySha: {
+        'automation-599': ['CHANGELOG.md'],
+        'feature-700': ['src/feature.ts'],
+      },
+    });
+
+    const result = await buildChangelogLlmOutput(params);
+
+    expect(provider.generate).toHaveBeenCalledTimes(1);
+    expect(modelInputs[0].gitLog).not.toContain('docs(changelog): 1.18.1');
+    expect(modelInputs[0].mergedPRs).not.toContain('#599');
+    expect(modelInputs[0].changes.map(({ id }) => id)).toEqual(['pr:700']);
+    expect(result.llm.new_section_markdown).toContain('add useful feature');
+    expect(result.llm.new_section_markdown).not.toContain('1.18.1');
+  });
+
   test.each([
     [599, pr599Title, 'docs(changelog): 1.18.1', 'CHANGELOG.md'],
     [674, pr674Title, 'chore(release): bump version to 1.18.2', 'package.json'],
