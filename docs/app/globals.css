@@ -560,6 +560,8 @@ h2 {
   margin-top: 18px;
 }
 .usage-command-card {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   border-color: var(--line);
   box-shadow: none;
@@ -585,10 +587,14 @@ h2 {
   line-height: 1.5;
 }
 .usage-command-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   min-width: 0;
   padding: 0;
 }
 .usage-code-frame {
+  flex: 1;
   min-width: 0;
 }
 .usage-code-block {
@@ -758,11 +764,23 @@ h2 {
   font-size: 16px;
   line-height: 1.35;
 }
+.ai-provider-card,
+.ai-code-card,
+.ai-workflow-card {
+  display: flex;
+  flex-direction: column;
+}
 .ai-provider-content,
 .ai-example-content {
   padding: 0 16px 16px;
   color: var(--muted);
   font-size: 13px;
+}
+.ai-provider-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding-bottom: 0;
 }
 .ai-provider-content p,
 .ai-example-content p {
@@ -778,13 +796,23 @@ h2 {
   border-color: var(--line);
   box-shadow: none;
 }
+.ai-section > .ai-code-card {
+  margin-top: 16px;
+}
 .ai-code-content,
 .ai-workflow-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   min-width: 0;
   padding: 0;
 }
 .ai-code-frame {
+  flex: 1;
   min-width: 0;
+}
+.ai-workflow-content > .code-tabs-frame {
+  flex: 1;
 }
 .ai-code-block {
   min-width: 0;
