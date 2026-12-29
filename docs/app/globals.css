@@ -717,6 +717,111 @@ h2 {
   color: var(--accent);
   font-weight: 600;
 }
+.ai-page-header {
+  padding: 20px 0 18px;
+}
+.ai-page-header .section-description {
+  margin-bottom: 0;
+}
+.ai-section {
+  scroll-margin-top: 76px;
+  padding: 24px 0 28px;
+}
+.ai-section .section-description {
+  max-width: 920px;
+}
+.ai-provider-grid,
+.ai-example-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 18px;
+}
+.ai-provider-card,
+.ai-example-card {
+  min-width: 0;
+  border-color: var(--line);
+  box-shadow: none;
+}
+.ai-provider-header,
+.ai-example-header {
+  padding: 15px 16px 9px;
+}
+.ai-provider-title,
+.ai-example-title {
+  color: var(--accent);
+  font-size: 16px;
+  line-height: 1.35;
+}
+.ai-provider-content,
+.ai-example-content {
+  padding: 0 16px 16px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.ai-provider-content p,
+.ai-example-content p {
+  margin: 0 0 10px;
+}
+.ai-provider-content p:last-child,
+.ai-example-content p:last-child {
+  margin-bottom: 0;
+}
+.ai-code-card,
+.ai-workflow-card {
+  overflow: hidden;
+  border-color: var(--line);
+  box-shadow: none;
+}
+.ai-code-content,
+.ai-workflow-content {
+  min-width: 0;
+  padding: 0;
+}
+.ai-code-frame {
+  min-width: 0;
+}
+.ai-code-block {
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  padding: 14px 12px;
+  font-size: 11px;
+}
+.ai-workflow-block {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  padding: 14px 16px;
+}
+.ai-list {
+  display: grid;
+  gap: 8px;
+  margin: 16px 0 0;
+  padding-left: 22px;
+  color: var(--muted);
+}
+.ai-list li {
+  padding-left: 3px;
+}
+.ai-section code {
+  color: var(--code-ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9em;
+}
+.ai-note {
+  margin: 14px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+.ai-note a {
+  color: var(--accent);
+}
+.ai-note a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .code-block {
   border-color: var(--accent);
 }
@@ -831,6 +936,26 @@ h2 {
     grid-template-columns: 1fr;
     gap: 10px;
     margin-top: 14px;
+  }
+  .ai-page-header {
+    padding: 16px 0 14px;
+  }
+  .ai-section {
+    padding: 20px 0 24px;
+  }
+  .ai-provider-grid,
+  .ai-example-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+    margin-top: 14px;
+  }
+  .ai-provider-header,
+  .ai-example-header {
+    padding: 13px 14px 8px;
+  }
+  .ai-provider-content,
+  .ai-example-content {
+    padding: 0 14px 14px;
   }
   .usage-command-header {
     padding-left: 14px;
