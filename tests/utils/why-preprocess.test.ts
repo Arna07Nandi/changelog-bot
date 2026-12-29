@@ -1,5 +1,11 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, test } from '@jest/globals';
 
+import {
+  acceptWhyNotes,
+  appendWhyPreview,
+} from '@/lib/why-extraction-notes.js';
+import { applyWhyNotesToSection } from '@/utils/why-targets.js';
 import type { PullRequestDetails } from '@/types/github.js';
 import type { WhyTarget } from '@/types/why.js';
 import { preprocessWhyPrBody } from '@/utils/why-preprocess.js';
@@ -589,41 +595,61 @@ describe('why-preprocess', () => {
     );
     expect(result.item).toBeUndefined();
   });
-  test('preserves the CSS universal selector as inline code', () => {
-    const selector =
-      '`*, *::before, *::after { border-color: rgb(var(--primary)); }`';
-    const result = preprocessWhyPrBody(
-      target,
-      details({
-        body: [
-          '## Problem',
-          '',
-          `The selector ${selector} forced every default border to the primary token, so changing the border token had no effect.`,
-        ].join('\n'),
-      }),
-      { maxCharsPerPr: 800 },
-    );
 
-    const candidates = result.item?.candidates.join('\n') ?? '';
-    expect(candidates).toContain(selector);
-    expect(candidates).not.toContain('` , *::before');
-  });
+  // Original problem statements from necoz-oss/is-kit.
+  test.each([
+    {
+      prNumber: 636,
+      title: 'fix(docs): use border token for default borders',
+      rationale:
+        '`*, *::before, *::after { border-color: rgb(var(--primary)); }` forced every default border to `--primary`, so editing `--border` had no effect.',
+    },
+    {
+      prNumber: 638,
+      title: 'refactor(docs): remove unused label, card parts and dark theme',
+      rationale:
+        'Several shadcn-generated pieces were never used. They add maintenance surface, a dependency, and a second set of colour tokens that can drift from `:root`.',
+    },
+  ])(
+    'preserves the rationale from is-kit #$prNumber through rendering',
+    ({ prNumber, title, rationale }) => {
+      const url = `https://github.com/necoz-oss/is-kit/pull/${prNumber}`;
+      const { item } = preprocessWhyPrBody(
+        { ...target, prNumber, itemText: title },
+        details({
+          number: prNumber,
+          title,
+          url,
+          body: readFileSync(
+            new URL(`../fixtures/why/is-kit-${prNumber}.md`, import.meta.url),
+            'utf8',
+          ),
+        }),
+        { maxCharsPerPr: 800 },
+      );
+      expect(item?.candidates).toContain(rationale);
+      if (!item) throw new Error('Missing WHY candidate');
+      expect(item.trustScore).toBeGreaterThanOrEqual(7);
 
-  test('recognizes a bold Problem label ending in a period', () => {
-    const problem =
-      'Several generated components were never used, increasing maintenance surface and allowing duplicate design tokens to drift.';
-
-    const result = preprocessWhyPrBody(
-      target,
-      details({
-        body: ['## Description', '', `**Problem.** ${problem}`].join('\n'),
-      }),
-      { maxCharsPerPr: 800 },
-    );
-
-    const candidates = result.item?.candidates.join('\n') ?? '';
-    expect(candidates).toContain(problem);
-    expect(candidates).not.toContain('Problem.**');
-    expect(result.item?.trustScore).toBeGreaterThanOrEqual(7);
-  });
+      const why = rationale;
+      const { notes } = acceptWhyNotes(
+        { items: [{ prNumber, why, confidence: 'high' }] },
+        [item],
+        'medium',
+      );
+      expect(notes[0]?.why).toBe(rationale);
+      const section = `## [1.0.0] - 2026-06-14\n\n### Fixed\n\n- ${title} [#${prNumber}](${url}) by @alice`;
+      expect(
+        applyWhyNotesToSection(
+          section,
+          new Map([[prNumber, notes[0]]]),
+          'Why',
+          { owner: 'necoz-oss', repo: 'is-kit' },
+        ),
+      ).toContain(rationale);
+      expect(appendWhyPreview('Release notes', notes, 'Why')).toContain(
+        `- #${prNumber}: Why: ${rationale}`,
+      );
+    },
+  );
 });

@@ -20,8 +20,28 @@ export type AcceptedWhyNotesResult = {
   skippedLowTrust: number;
 };
 
+// Only an equally long backtick run closes a Markdown code span.
+function findCodeSpanEnd(text: string, start: number): number {
+  let index = start;
+  while (text[index] === '`') index++;
+  const width = index - start;
+
+  while (index < text.length) {
+    if (text[index] !== '`') {
+      index++;
+      continue;
+    }
+    const runStart = index;
+    while (text[index] === '`') index++;
+    if (index - runStart === width) return index;
+  }
+  return -1;
+}
+
 function hasSafeInlineMarkdown(text: string): boolean {
   let index = 0;
+  let labelDepth = 0;
+  let destinationDepth = 0;
   const delimiters: string[] = [];
 
   while (index < text.length) {
@@ -31,34 +51,47 @@ function hasSafeInlineMarkdown(text: string): boolean {
     }
 
     if (text[index] === '`') {
-      let end = index;
-      while (text[end] === '`') end++;
-      const marker = text.slice(index, end);
-      const closing = text.indexOf(marker, end);
-      if (closing < 0) return false;
-      index = closing + marker.length;
+      index = findCodeSpanEnd(text, index);
+      if (index < 0) return false;
       continue;
+    }
+
+    const char = text[index];
+    // Link destinations can contain nested parentheses and literal emphasis markers.
+    if (destinationDepth > 0) {
+      if (char === '(') destinationDepth++;
+      if (char === ')') destinationDepth--;
+      index++;
+      continue;
+    }
+    if (char === '[') labelDepth++;
+    if (char === ']' && labelDepth > 0) {
+      labelDepth--;
+      if (text[index + 1] === '(') {
+        destinationDepth = 1;
+        index += 2;
+        continue;
+      }
     }
 
     const pair = text.slice(index, index + 2);
     if (pair === '**' || pair === '__') {
       if (delimiters.at(-1) === pair) delimiters.pop();
       else delimiters.push(pair);
-      index += 2;
+      index += pair.length;
       continue;
     }
 
-    const char = text[index];
     if (char === '*' || char === '_') {
       const previous = text[index - 1] ?? ' ';
       const next = text[index + 1] ?? ' ';
-      const canOpen = !/\\s/.test(next);
-      const canClose = !/\\s/.test(previous);
+      const canOpen = !/\s/.test(next);
+      const canClose = !/\s/.test(previous);
 
       if (
         char === '_' &&
-        /[\\p{L}\\p{N}]/u.test(previous) &&
-        /[\\p{L}\\p{N}]/u.test(next)
+        /[\p{L}\p{N}]/u.test(previous) &&
+        /[\p{L}\p{N}]/u.test(next)
       ) {
         index++;
         continue;
@@ -73,37 +106,7 @@ function hasSafeInlineMarkdown(text: string): boolean {
     index++;
   }
 
-  if (delimiters.length) return false;
-
-  // A bracketed link must have a closing label and a balanced destination.
-  for (let i = 0; i < text.length; i++) {
-    if (text[i] === '\\') {
-      i++;
-      continue;
-    }
-    if (text[i] !== '[') continue;
-
-    const close = text.indexOf(']', i + 1);
-    if (close < 0) return false;
-    if (text[close + 1] === '(') {
-      let depth = 1;
-      let j = close + 2;
-      for (; j < text.length && depth; j++) {
-        if (text[j] === '\\') {
-          j++;
-          continue;
-        }
-        if (text[j] === '(') depth++;
-        if (text[j] === ')') depth--;
-      }
-      if (depth !== 0) return false;
-      i = j - 1;
-    } else {
-      i = close;
-    }
-  }
-
-  return true;
+  return !delimiters.length && labelDepth === 0 && destinationDepth === 0;
 }
 
 function normalizeWhyText(why: string): string {

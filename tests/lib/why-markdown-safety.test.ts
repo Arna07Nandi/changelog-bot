@@ -40,6 +40,31 @@ function note(prNumber: number, why: string): WhyNote {
 }
 
 describe('WHY Markdown safety', () => {
+  test.each([
+    'Keep snake_case identifiers.',
+    'Compute a * b exactly.',
+    'Match `[` literally.',
+    'Match ``[`foo`` literally.',
+    'Escape \\[ and \\* literally.',
+    'See [`[`](docs/a_(b)) for details.',
+  ])('preserves %s', (why) => {
+    expect(
+      acceptWhyNotes(output(636, why), [input(636)], 'medium').notes[0]?.why,
+    ).toBe(why);
+  });
+
+  test.each([
+    'Missing ``close`',
+    'Wrong `width``',
+    'Open [label',
+    '[link](open',
+    '[escaped\\]',
+  ])('rejects %s', (why) => {
+    expect(
+      acceptWhyNotes(output(636, why), [input(636)], 'medium').notes,
+    ).toHaveLength(0);
+  });
+
   test('keeps balanced inline code, emphasis, and escaped characters', () => {
     const why =
       'Fix `*, *::before, *::after` so **border tokens** work \\\\*as intended\\\\*.';
