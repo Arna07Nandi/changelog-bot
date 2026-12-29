@@ -619,6 +619,104 @@ h2 {
 .usage-maintenance {
   padding-bottom: 34px;
 }
+.config-page-header {
+  padding: 20px 0 18px;
+}
+.config-page-header .section-description {
+  margin-bottom: 0;
+}
+.config-index {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 22px;
+}
+.config-index a {
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.config-index a:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.config-section {
+  scroll-margin-top: 76px;
+  padding: 24px 0 28px;
+}
+.config-section .section-description {
+  max-width: 920px;
+}
+.config-code-card {
+  overflow: hidden;
+  border-color: var(--line);
+  box-shadow: none;
+}
+.config-code-header {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px 10px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.config-code-content {
+  padding: 0;
+}
+.config-code-block {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  padding: 14px 16px;
+}
+.config-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin-top: 14px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.config-table {
+  width: 100%;
+  min-width: 680px;
+  border-collapse: collapse;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: left;
+}
+.config-table th,
+.config-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+.config-table th {
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.config-table tr:last-child td {
+  border-bottom: 0;
+}
+.config-table code,
+.config-section code {
+  color: var(--code-ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9em;
+}
+.config-callout {
+  margin: 14px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+.config-callout strong {
+  color: var(--accent);
+  font-weight: 600;
+}
 .code-block {
   border-color: var(--accent);
 }

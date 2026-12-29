@@ -185,6 +185,10 @@ export default function UsagePage() {
           non-zero when the changelog is missing or out of date.
         </p>
         <CommandSample title='CI check' code={checkCommand} />
+        <p className='usage-note'>
+          Run <code>--check</code> with the same configuration and generation
+          options used to update the changelog.
+        </p>
         <ul className='usage-list'>
           <li>
             <code>--output</code> selects a destination:{' '}
