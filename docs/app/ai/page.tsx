@@ -131,16 +131,23 @@ function ProviderCard({
           Model setting <code>{modelVariable}</code>; v0.14.1 default is{' '}
           <code>{model}</code>.
         </p>
-        <div className='code-tabs-frame ai-code-frame flex w-full overflow-hidden border-t text-sm'>
-          <CodeBlock
-            code={code}
-            language='bash'
-            className='ai-code-block flex-1'
-          />
-          <div className='code-tabs-actions flex w-16 shrink-0 items-start justify-end p-2'>
-            <CopyButton text={code} aria-label={`Copy ${name} configuration`} />
-          </div>
-        </div>
+        <Card className='ai-provider-script-card'>
+          <CardContent className='p-0'>
+            <div className='code-tabs-frame ai-code-frame flex w-full overflow-hidden text-sm'>
+              <CodeBlock
+                code={code}
+                language='bash'
+                className='ai-code-block flex-1'
+              />
+              <div className='code-tabs-actions flex w-16 shrink-0 items-start justify-end p-2'>
+                <CopyButton
+                  text={code}
+                  aria-label={`Copy ${name} configuration`}
+                />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
       </CardContent>
     </Card>
   );
