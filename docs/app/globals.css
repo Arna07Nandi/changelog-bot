@@ -828,13 +828,13 @@ h2 {
   text-underline-offset: 3px;
 }
 .code-block {
-  border-color: var(--accent);
+  border-color: var(--line);
 }
 .code-block.cli {
   padding-bottom: 8px;
 }
 .code-tabs-frame {
-  border-color: var(--accent);
+  border-color: var(--line);
   background: var(--code);
 }
 .file-icon {
