@@ -284,6 +284,85 @@ describe('why-preprocess', () => {
     );
   });
 
+  test('credits concrete failure evidence in Problem without requiring because or why', () => {
+    const result = preprocessWhyPrBody(
+      target,
+      details({
+        body: [
+          '## Problem',
+          '',
+          'The fallback rejected every cross-realm plain object accepted by the shared guard, so the documented fallback variant failed for valid payloads.',
+        ].join('\n'),
+      }),
+      { maxCharsPerPr: 800 },
+    );
+
+    expect(result.item?.trustScore).toBeGreaterThanOrEqual(7);
+    expect(result.item?.candidates.join('\n')).toContain(
+      'rejected every cross-realm plain object',
+    );
+  });
+
+  test('does not give a generic Problem implementation summary rationale credit', () => {
+    const genericProblem = preprocessWhyPrBody(
+      target,
+      details({
+        body: [
+          '## Problem',
+          '',
+          'This change adds support for faster payload handling and updates the parser configuration.',
+        ].join('\n'),
+      }),
+      { maxCharsPerPr: 800 },
+    );
+    const genericDescription = preprocessWhyPrBody(
+      target,
+      details({
+        body: [
+          '## Description',
+          '',
+          'This change adds support for faster payload handling and updates the parser configuration.',
+        ].join('\n'),
+      }),
+      { maxCharsPerPr: 800 },
+    );
+
+    expect(genericProblem.item?.trustScore).toBe(
+      (genericDescription.item?.trustScore ?? 0) + 2,
+    );
+  });
+
+  test('does not use a failure marker from an unrelated section as Problem rationale', () => {
+    const genericProblem = preprocessWhyPrBody(
+      target,
+      details({
+        body: [
+          '## Problem',
+          '',
+          'This change adds support for faster payload handling and updates the parser configuration.',
+          '',
+          '## Implementation',
+          '',
+          'The optional fallback failed in an unrelated benchmark experiment.',
+        ].join('\n'),
+      }),
+      { maxCharsPerPr: 800 },
+    );
+    const problemOnly = preprocessWhyPrBody(
+      target,
+      details({
+        body: [
+          '## Problem',
+          '',
+          'This change adds support for faster payload handling and updates the parser configuration.',
+        ].join('\n'),
+      }),
+      { maxCharsPerPr: 800 },
+    );
+
+    expect(genericProblem.item?.trustScore).toBe(problemOnly.item?.trustScore);
+  });
+
   test('does not trust generic Description prose without rationale evidence', () => {
     const result = preprocessWhyPrBody(
       target,

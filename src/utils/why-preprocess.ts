@@ -33,6 +33,8 @@ const RATIONALE_MARKER_RE =
   /\b(why|because|so that|in order to|reason|rationale|motivation|to avoid|to prevent|context|problem)\b|,\s*so\b/i;
 const PROBLEM_MARKER_RE =
   /\b(fix|prevent|avoid|missing|broken|incorrect|regression|fail(?:ed|ure|s)?|bug|issue|risk|support|compatib|performance|leak(?:ed|s|ing)?|reject(?:ed|s|ing)?|crash)\b/i;
+const CONCRETE_PROBLEM_MARKER_RE =
+  /\b(?:fail(?:ed|ure|s)?|reject(?:ed|s|ing)?|leak(?:ed|s|ing)?|regression(?:s|ary)?)\b/i;
 const ISSUE_REF_RE =
   /(?:fix(?:e[sd])?|close[sd]?|resolve[sd]?)\s+#\d+|https:\/\/github\.com\/[^/\s]+\/[^/\s]+\/issues\/\d+/i;
 const NON_SIGNAL_RE = /\b(changelog|readme|typo|format|lint|refactor only)\b/i;
@@ -101,6 +103,7 @@ function scoreCandidateMaterial(
   sections: ExtractedSection[],
   candidates: string[],
   body: string,
+  retainedProblemCandidates: string[],
 ): number {
   const candidateText = candidates.join('\n');
   let score = 0;
@@ -131,12 +134,15 @@ function scoreCandidateMaterial(
   // WHY: Inline labels are removed from candidate text, so retain their
   // explicit rationale signal for trust scoring.
   const hasProblemMarker = PROBLEM_MARKER_RE.test(candidateText);
+  const hasConcreteProblemMarker = CONCRETE_PROBLEM_MARKER_RE.test(
+    retainedProblemCandidates.join('\n'),
+  );
   // WHY: A canonical Problem section plus a concrete failure, leak, or rejection
   // describes the reason for a change even when the author never writes "because".
   const hasRationaleMarker =
     RATIONALE_MARKER_RE.test(candidateText) ||
     hasInlineWhyLabel ||
-    (hasProblemSection && hasProblemMarker);
+    (hasProblemSection && hasConcreteProblemMarker);
   if (hasRationaleMarker) score += 3;
   if (hasProblemMarker) score += 2;
   // WHY: Description prose must explicitly signal rationale. An inline Why
@@ -413,11 +419,18 @@ export function preprocessWhyPrBody(
   );
   const combinedSections = [...effectivePrSections, ...effectiveIssueSections];
   const combinedBodyForScoring = `${body}\n${issueEntries.map((e) => e.text).join('\n')}`;
+  const retainedProblemCandidates = boundedEntries
+    .filter(
+      ({ entry }) =>
+        entry.origin.kind === 'pr' && entry.origin.section?.name === 'problem',
+    )
+    .map(({ text }) => text);
 
   const trustScore = scoreCandidateMaterial(
     combinedSections,
     candidates,
     combinedBodyForScoring,
+    retainedProblemCandidates,
   );
   const trustBucket = trustBucketForScore(trustScore);
   const requiresHighConfidence =

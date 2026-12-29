@@ -4,6 +4,7 @@ import {
   type WhyCanonicalSectionName,
 } from '@/constants/why-section-aliases.js';
 import { escapeRegExp } from '@/utils/escape.js';
+import { hasSafeInlineMarkdown } from '@/utils/inline-markdown.js';
 import { isUndefined } from '@/utils/is.js';
 
 const TARGET_SECTION_LABEL_PATTERN = Array.from(WHY_SECTION_ALIASES.keys())
@@ -231,12 +232,58 @@ function cleanCandidateLine(line: string): string {
  */
 function splitLongCandidateLine(line: string): string[] {
   if (line.length <= 240) return [line];
+  if (!hasSafeInlineMarkdown(line)) return [];
 
-  // WHY: Dropping or clipping a long line can remove the problem statement while
-  // retaining only a nearby implementation sentence. Keep complete sentences.
-  return line
-    .split(/(?<=[.!?])\s+(?=[A-Z0-9`"'([{])/)
-    .map((sentence) => sentence.trim());
+  const sentences: string[] = [];
+  let sentenceStart = 0;
+  const boundaryPattern = /[.!?]["'”’)]*\s+(?=[A-Z0-9`"'([{])/g;
+  for (const match of line.matchAll(boundaryPattern)) {
+    const matchStart = match.index ?? 0;
+    const punctuationEnd = matchStart + match[0].search(/\s/);
+    const beforeBoundary = line.slice(sentenceStart, punctuationEnd).trim();
+    const afterBoundary = line.slice(matchStart + match[0].length).trimStart();
+    if (
+      !beforeBoundary ||
+      !afterBoundary ||
+      isConservativeNonBoundary(beforeBoundary, afterBoundary)
+    ) {
+      continue;
+    }
+
+    // Both halves must remain complete Markdown. This rejects punctuation inside
+    // code spans, link labels/destinations, and emphasis that crosses the split.
+    const candidate = line.slice(sentenceStart, punctuationEnd).trim();
+    if (!hasSafeInlineMarkdown(candidate)) continue;
+    sentences.push(candidate);
+    sentenceStart = matchStart + match[0].length;
+  }
+
+  const finalSentence = line.slice(sentenceStart).trim();
+  if (!finalSentence || !hasSafeInlineMarkdown(finalSentence)) return [];
+  sentences.push(finalSentence);
+  if (sentences.some((sentence) => sentence.length > 240)) return [];
+  return sentences;
+}
+
+function isConservativeNonBoundary(before: string, after: string): boolean {
+  const finalToken = before.match(/(?:[\p{L}]+\.){1,4}$/u)?.[0]?.toLowerCase();
+  if (
+    finalToken &&
+    /^(?:e\.g\.|i\.e\.|etc\.|vs\.|dr\.|mr\.|mrs\.|ms\.|prof\.|inc\.|no\.|approx\.)$/.test(
+      finalToken,
+    )
+  ) {
+    return true;
+  }
+  if (/\b(?:[A-Z]\.){1,3}$/.test(before)) return true;
+  if (/\b(?:v?\d+(?:\.\d+)+|[\w$]+(?:\.[\w$]+)+)$/.test(before)) {
+    return true;
+  }
+  // Keep a qualification with the sentence it qualifies rather than presenting
+  // it as independent evidence after splitting.
+  return /^(?:although|but|except|however|instead|only|unless|whereas|which|while)\b/i.test(
+    after,
+  );
 }
 
 function isPlaceholderLine(line: string): boolean {
@@ -316,7 +363,12 @@ export function buildWhyCandidateSnippets(
     }
     for (const line of cleanedLines) {
       for (const sentence of splitLongCandidateLine(line)) {
-        const compactLine = sentence.replace(/\s+/g, ' ').trim();
+        // WHY: Long evidence is kept verbatim apart from edge whitespace; internal
+        // spacing can be meaningful inside Markdown code spans and link syntax.
+        const compactLine =
+          line.length > 240
+            ? sentence.trim()
+            : sentence.replace(/\s+/g, ' ').trim();
         if (compactLine.length < MIN_WHY_CANDIDATE_LINE_LENGTH) continue;
         // WHY: Never present a clipped line as complete evidence.
         if (compactLine.length > 240) continue;
