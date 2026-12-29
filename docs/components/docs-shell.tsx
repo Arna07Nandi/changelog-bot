@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import { SiteHeader } from '@/components/navigation/site-header';
 import { Sidebar } from '@/components/navigation/sidebar';
+import { PageNavigation } from '@/components/navigation/page-navigation';
 
 type DocsShellProps = {
   children: ReactNode;
@@ -40,6 +41,7 @@ export function DocsShell({ children, currentPage }: DocsShellProps) {
           id={currentPage === 'home' ? 'home' : undefined}
         >
           {children}
+          <PageNavigation currentPage={currentPage} />
           <footer className='page-footer'>
             <span>💚 by Necoz</span>
             <a href='https://github.com/necoz-oss/changelog-bot'>GitHub ↗</a>
