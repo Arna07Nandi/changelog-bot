@@ -196,6 +196,20 @@ describe('acceptWhyNotes', () => {
     expect(result.notes).toHaveLength(0);
     expect(result.skippedLowTrust).toBe(1);
   });
+  test('preserves valid inline code and emphasis in accepted notes', () => {
+    const why =
+      'Uses `*, *::before, *::after` and **preserves meaningful emphasis**.';
+    const result = acceptWhyNotes(
+      {
+        items: [{ prNumber: 42, why, confidence: 'high' }],
+      },
+      [singleItem],
+      'medium',
+    );
+
+    expect(result.notes).toHaveLength(1);
+    expect(result.notes[0]?.why).toBe(why);
+  });
 });
 
 describe('appendWhyPreview', () => {
@@ -220,6 +234,26 @@ describe('appendWhyPreview', () => {
     const output = appendWhyPreview('Initial PR body.', notes, 'Why');
     expect(output).toContain('### WHY preview');
     expect(output).toContain('- #42: Why: Important bug fix.');
+  });
+  test('preserves inline Markdown in the generated PR preview', () => {
+    const why =
+      'Uses `*, *::before, *::after` and **preserves meaningful emphasis**.';
+    const output = appendWhyPreview(
+      'Initial PR body.',
+      [
+        {
+          prNumber: 42,
+          why,
+          confidence: 'high',
+          sectionTitle: 'Fixed',
+          trustScore: 10,
+          trustBucket: 'high',
+        },
+      ],
+      'Why',
+    );
+
+    expect(output).toContain(`- #42: Why: ${why}`);
   });
 });
 

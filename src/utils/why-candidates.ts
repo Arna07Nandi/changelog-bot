@@ -15,7 +15,7 @@ const TARGET_SECTION_LABEL_ONLY_RE = new RegExp(
   'iu',
 );
 const TARGET_INLINE_LABEL_RE = new RegExp(
-  `^\\s*(?:[-*]\\s+)?(?:\\*\\*|__)?(?<name>${TARGET_SECTION_LABEL_PATTERN})(?:\\*\\*|__)?\\s*[:：]\\s*(?<text>[^\\n]+)$`,
+  `^\\s*(?:[-*]\\s+)?(?:\\*\\*|__)?(?<name>${TARGET_SECTION_LABEL_PATTERN})(?:(?:[.!?。！？]?(?:\\*\\*|__)?)\\s*[:：]\\s*|[.!?。！？](?:\\*\\*|__)\\s+)(?<text>[^\\n]+)$`,
   'iu',
 );
 const TEMPLATE_LABEL_RE =
@@ -221,8 +221,6 @@ function cleanCandidateLine(line: string): string {
     .replace(/^\s*>\s?/, '')
     .replace(/^[-*]\s+/, '')
     .replace(/^\[[ xX]]\s+/, '')
-    .replace(/^`{1,3}|`{1,3}$/g, '')
-    .replace(/^[_*~]+|[_*~]+$/g, '')
     .trim();
 }
 
