@@ -102,8 +102,8 @@ export default function HomePage() {
           extracted from release evidence.
         </p>
         <Card className='output-card overflow-hidden'>
-          <CardHeader className='gap-2 border-b py-3'>
-            <CardTitle className='flex items-center gap-2 text-xs font-mono'>
+          <CardHeader className='code-card-header code-card-header-bordered'>
+            <CardTitle className='code-card-title'>
               <span className='file-icon' aria-hidden='true'>
                 ◫
               </span>

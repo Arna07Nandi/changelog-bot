@@ -494,14 +494,20 @@ h2 {
   border-color: var(--line);
   box-shadow: none;
 }
-.workflow-code-header {
+.code-card-header {
+  display: flex;
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
+  height: 40px;
+  min-height: 40px;
   gap: 12px;
-  padding: 10px 12px 10px 16px;
+  padding: 0 16px 0 20px;
 }
-.workflow-code-title {
+.code-card-header-bordered {
+  border-bottom: 1px solid var(--line);
+}
+.code-card-title {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -509,6 +515,8 @@ h2 {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
   font-weight: 500;
+  line-height: 16px;
+  letter-spacing: normal;
 }
 .workflow-code-content {
   padding: 0;
@@ -658,13 +666,6 @@ h2 {
   overflow: hidden;
   border-color: var(--line);
   box-shadow: none;
-}
-.config-code-header {
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 12px 10px 16px;
 }
 .config-code-content {
   padding: 0;
@@ -976,9 +977,6 @@ h2 {
   }
   .setup-steps {
     gap: 8px;
-  }
-  .workflow-code-header {
-    padding-left: 14px;
   }
   .workflow-code-block {
     padding: 14px;

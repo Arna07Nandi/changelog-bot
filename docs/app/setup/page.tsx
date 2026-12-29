@@ -123,8 +123,8 @@ type WorkflowCodeProps = {
 function WorkflowCode({ code, copyLabel }: WorkflowCodeProps) {
   return (
     <Card className='workflow-code-card overflow-hidden'>
-      <CardHeader className='workflow-code-header'>
-        <CardTitle className='workflow-code-title'>
+      <CardHeader className='code-card-header'>
+        <CardTitle className='code-card-title'>
           <span className='file-icon' aria-hidden='true'>
             ◫
           </span>

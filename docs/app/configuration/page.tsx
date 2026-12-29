@@ -430,8 +430,8 @@ export default function ConfigurationPage() {
           keys and invalid values are errors.
         </p>
         <Card className='config-code-card'>
-          <CardHeader className='config-code-header'>
-            <CardTitle className='workflow-code-title'>
+          <CardHeader className='code-card-header'>
+            <CardTitle className='code-card-title'>
               changelog-bot.config.json
             </CardTitle>
           </CardHeader>

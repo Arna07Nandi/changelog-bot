@@ -159,8 +159,8 @@ function CodeExample({
 }) {
   return (
     <Card className='ai-code-card'>
-      <CardHeader className='workflow-code-header'>
-        <CardTitle className='workflow-code-title'>{title}</CardTitle>
+      <CardHeader className='code-card-header'>
+        <CardTitle className='code-card-title'>{title}</CardTitle>
       </CardHeader>
       <CardContent className='ai-workflow-content'>
         <div className='code-tabs-frame flex w-full overflow-hidden border-t text-sm'>
@@ -345,8 +345,8 @@ export default function AiPage() {
           enriched changelog PR when a release is published.
         </p>
         <Card className='ai-workflow-card'>
-          <CardHeader className='workflow-code-header'>
-            <CardTitle className='workflow-code-title'>
+          <CardHeader className='code-card-header'>
+            <CardTitle className='code-card-title'>
               .github/workflows/changelog.yml
             </CardTitle>
           </CardHeader>
