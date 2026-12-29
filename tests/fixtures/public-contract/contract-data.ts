@@ -184,6 +184,15 @@ export const PUBLIC_OPTIONS: readonly PublicOption[] = [
     defaultValue: 'all',
   },
   {
+    purpose: 'Release automation entries',
+    cliFlag: '--include-release-automation',
+    configKey: 'includeReleaseAutomation',
+    kind: 'boolean',
+    defaultValue: false,
+    exception:
+      'CLI and config only: opt in to retaining automated changelog-generation and version-bump PRs',
+  },
+  {
     purpose: 'Extra instructions',
     cliFlag: '--instructions',
     actionInput: 'instructions',

@@ -58,6 +58,10 @@
       "type": "string",
       "enum": ["all", "user"]
     },
+    "includeReleaseAutomation": {
+      "description": "Include automated changelog-generation and version-bump PRs.",
+      "type": "boolean"
+    },
     "headingLinkStyle": {
       "description": "Link style for the generated version heading (reference|inline|plain).",
       "type": "string",
