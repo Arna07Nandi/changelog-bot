@@ -352,6 +352,12 @@ h2 {
 .intro-limitations li {
   padding-left: 3px;
 }
+.intro-limitations li::marker,
+.setup-auth-list li::marker,
+.usage-list li::marker,
+.ai-list li::marker {
+  color: var(--accent);
+}
 .intro-workflow {
   display: flex;
   align-items: center;
