@@ -1946,5 +1946,125 @@
       ]
     },
     "expectedSelectedCandidateIndex": 0
+  },
+  {
+    "id": "is-kit-629-boolean-contract-rationale",
+    "sourcePullRequest": 629,
+    "origin": "real",
+    "groundTruthContext": {
+      "verifiedIntent": "Guard wrappers must uphold their boolean return contract even when a JavaScript callback returns a truthy or falsy non-boolean value.",
+      "observableEvidence": "PR description #629 says raw callback values leaked through functions typed as type predicates, including truthy strings and falsy zero.",
+      "rationaleNote": "The runtime mismatch can make consumers observe values outside the declared boolean contract."
+    },
+    "item": {
+      "prNumber": 629,
+      "title": "fix: coerce nullish and predicateToRefine results to boolean",
+      "itemText": "Coerce nullish and predicateToRefine results to boolean",
+      "sectionTitle": "Fixed",
+      "trustScore": 9,
+      "trustBucket": "high",
+      "requiresHighConfidence": false,
+      "candidates": [
+        "A callback typed as boolean could return a truthy or falsy non-boolean at runtime, leaking that value through a function typed as a type predicate and violating its boolean return contract.",
+        "Wrap the callback call with !! in each nullish wrapper and in predicateToRefine."
+      ]
+    },
+    "expectedSelectedCandidateIndex": 0
+  },
+  {
+    "id": "is-kit-630-cross-realm-fallback-rationale",
+    "sourcePullRequest": 630,
+    "origin": "real",
+    "groundTruthContext": {
+      "verifiedIntent": "A valid fallback payload created in another realm should not be rejected after the plain-object validator has already accepted its prototype.",
+      "observableEvidence": "PR description #630 explains that a current-realm Object.prototype identity check rejected cross-realm plain objects accepted by isPlainObject.",
+      "rationaleNote": "The redundant identity check caused valid iframe, VM, or worker fallback payloads to fail."
+    },
+    "item": {
+      "prNumber": 630,
+      "title": "fix: accept cross-realm plain objects as fallback payloads",
+      "itemText": "Accept cross-realm plain objects as fallback payloads",
+      "sectionTitle": "Fixed",
+      "trustScore": 9,
+      "trustBucket": "high",
+      "requiresHighConfidence": false,
+      "candidates": [
+        "isFallbackPayload applied a same-realm Object.prototype identity check after isPlainObject had accepted the foreign prototype, so valid cross-realm plain-object fallback payloads were rejected.",
+        "Replace the prototype identity check with a check that the prototype has no keys beyond native Object.prototype."
+      ]
+    },
+    "expectedSelectedCandidateIndex": 0
+  },
+  {
+    "id": "is-kit-633-summary-versus-rationale",
+    "sourcePullRequest": 633,
+    "origin": "real",
+    "groundTruthContext": {
+      "verifiedIntent": "Unused color-token pairs with insufficient WCAG contrast and an unmapped hover token were removed; the destructive token remained because the copy button uses it.",
+      "observableEvidence": "PR description #633 provides the measured contrast failures, identifies unused token references, and notes that --destructive is used by the copy button.",
+      "rationaleNote": "The contrast findings are evidence for the change; the removal summary alone describes the action without that rationale."
+    },
+    "item": {
+      "prNumber": 633,
+      "title": "fix(docs): remove unused failing color tokens",
+      "itemText": "Remove unused failing color tokens",
+      "sectionTitle": "Changed",
+      "trustScore": 9,
+      "trustBucket": "high",
+      "requiresHighConfidence": false,
+      "candidates": [
+        "Remove unused :root color tokens whose pairs fail WCAG contrast, plus an unmapped hover token. `--destructive` stays, because the copy button uses it.",
+        "Several color-token pairs fail WCAG contrast: primary foreground on primary is 2.73:1, secondary foreground on secondary is 2.67:1, and destructive foreground on destructive is 1.41:1; the hover token also has no utility mapping."
+      ]
+    },
+    "expectedSelectedCandidateIndex": 1
+  },
+  {
+    "id": "is-kit-603-conditional-field-positive-control",
+    "sourcePullRequest": 603,
+    "origin": "real",
+    "groundTruthContext": {
+      "verifiedIntent": "A dynamically optional struct field must not be inferred as unconditionally required when runtime validation accepts an object without it.",
+      "observableEvidence": "PR description #603 reproduces a TypeError after TypeScript accepts a required property access on an object that the optional runtime schema allowed to omit.",
+      "rationaleNote": "The type/runtime mismatch can make code that compiles fail when it reads the missing field."
+    },
+    "item": {
+      "prNumber": 603,
+      "title": "fix: preserve optionality in conditional struct field inference",
+      "itemText": "Preserve optionality in conditional struct field inference",
+      "sectionTitle": "Fixed",
+      "trustScore": 9,
+      "trustBucket": "high",
+      "requiresHighConfidence": false,
+      "candidates": [
+        "The runtime schema could accept an object without a dynamically optional field while TypeScript inferred that field as required, so compiled property access could throw when the field was absent.",
+        "Make optional-key classification distribute over field unions while keeping inferred field-value types separate."
+      ]
+    },
+    "expectedSelectedCandidateIndex": 0
+  },
+  {
+    "id": "is-kit-625-copy-failure-positive-control",
+    "sourcePullRequest": 625,
+    "origin": "real",
+    "groundTruthContext": {
+      "verifiedIntent": "Users need visible, accessible feedback and a retry path when copying a code example fails.",
+      "observableEvidence": "PR description #625 says clipboard failures were silently ignored, so users received no failure state and could not tell they should retry.",
+      "rationaleNote": "Silent failure hides whether the requested copy action succeeded and provides no recovery cue."
+    },
+    "item": {
+      "prNumber": 625,
+      "title": "fix(docs): show and announce copy failures in the code copy button",
+      "itemText": "Show and announce copy failures in the code copy button",
+      "sectionTitle": "Fixed",
+      "trustScore": 9,
+      "trustBucket": "high",
+      "requiresHighConfidence": false,
+      "candidates": [
+        "Clipboard write failures were silently ignored, leaving users without feedback that copying failed or a clear way to retry.",
+        "Add idle, copied, and failed states and clear the reset timer before another click and on unmount."
+      ]
+    },
+    "expectedSelectedCandidateIndex": 0
   }
 ]

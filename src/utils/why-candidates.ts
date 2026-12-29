@@ -224,6 +224,21 @@ function cleanCandidateLine(line: string): string {
     .trim();
 }
 
+/**
+ * Split long paragraphs only at sentence boundaries to keep complete evidence under the candidate limit.
+ * @param line Candidate paragraph after Markdown cleanup.
+ * @returns Complete sentence snippets; unsplittable long sentences stay intact for the caller to reject.
+ */
+function splitLongCandidateLine(line: string): string[] {
+  if (line.length <= 240) return [line];
+
+  // WHY: Dropping or clipping a long line can remove the problem statement while
+  // retaining only a nearby implementation sentence. Keep complete sentences.
+  return line
+    .split(/(?<=[.!?])\s+(?=[A-Z0-9`"'([{])/)
+    .map((sentence) => sentence.trim());
+}
+
 function isPlaceholderLine(line: string): boolean {
   const normalizedLine = line
     .replace(/^[_*~]+|[_*~]+$/g, '')
@@ -300,13 +315,15 @@ export function buildWhyCandidateSnippets(
       cleanedLines.push(line);
     }
     for (const line of cleanedLines) {
-      const compactLine = line.replace(/\s+/g, ' ').trim();
-      if (compactLine.length < MIN_WHY_CANDIDATE_LINE_LENGTH) continue;
-      // WHY: Never present a clipped line as complete evidence.
-      if (compactLine.length > 240) continue;
-      snippets.push(compactLine);
-      if (snippets.join('\n').length >= maxCharsPerPr) {
-        return boundSnippets(snippets, maxCharsPerPr);
+      for (const sentence of splitLongCandidateLine(line)) {
+        const compactLine = sentence.replace(/\s+/g, ' ').trim();
+        if (compactLine.length < MIN_WHY_CANDIDATE_LINE_LENGTH) continue;
+        // WHY: Never present a clipped line as complete evidence.
+        if (compactLine.length > 240) continue;
+        snippets.push(compactLine);
+        if (snippets.join('\n').length >= maxCharsPerPr) {
+          return boundSnippets(snippets, maxCharsPerPr);
+        }
       }
     }
   }

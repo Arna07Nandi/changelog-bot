@@ -32,7 +32,7 @@ const STRONG_CANONICAL_SECTION_NAMES = new Set<WhyCanonicalSectionName>([
 const RATIONALE_MARKER_RE =
   /\b(why|because|so that|in order to|reason|rationale|motivation|to avoid|to prevent|context|problem)\b|,\s*so\b/i;
 const PROBLEM_MARKER_RE =
-  /\b(fix|prevent|avoid|missing|broken|incorrect|regression|failure|bug|issue|risk|support|compatib|performance|leak|crash)\b/i;
+  /\b(fix|prevent|avoid|missing|broken|incorrect|regression|fail(?:ed|ure|s)?|bug|issue|risk|support|compatib|performance|leak(?:ed|s|ing)?|reject(?:ed|s|ing)?|crash)\b/i;
 const ISSUE_REF_RE =
   /(?:fix(?:e[sd])?|close[sd]?|resolve[sd]?)\s+#\d+|https:\/\/github\.com\/[^/\s]+\/[^/\s]+\/issues\/\d+/i;
 const NON_SIGNAL_RE = /\b(changelog|readme|typo|format|lint|refactor only)\b/i;
@@ -125,11 +125,18 @@ function scoreCandidateMaterial(
   const hasInlineWhyLabel = sections.some(
     (section) => section.name === 'why' && section.source === 'inline-label',
   );
+  const hasProblemSection = sections.some(
+    (section) => section.name === 'problem',
+  );
   // WHY: Inline labels are removed from candidate text, so retain their
   // explicit rationale signal for trust scoring.
-  const hasRationaleMarker =
-    RATIONALE_MARKER_RE.test(candidateText) || hasInlineWhyLabel;
   const hasProblemMarker = PROBLEM_MARKER_RE.test(candidateText);
+  // WHY: A canonical Problem section plus a concrete failure, leak, or rejection
+  // describes the reason for a change even when the author never writes "because".
+  const hasRationaleMarker =
+    RATIONALE_MARKER_RE.test(candidateText) ||
+    hasInlineWhyLabel ||
+    (hasProblemSection && hasProblemMarker);
   if (hasRationaleMarker) score += 3;
   if (hasProblemMarker) score += 2;
   // WHY: Description prose must explicitly signal rationale. An inline Why
