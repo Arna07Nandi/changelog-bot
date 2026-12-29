@@ -141,18 +141,6 @@ export async function buildOutputFromReleaseNotes(
     );
     usedPullRequestMetadata = releaseChanges.length > 0;
   }
-  // WHY: Remove known release bookkeeping before metadata enrichment, sub-change
-  // expansion, and classification so it cannot reach providers or rendering.
-  if (!params.includeReleaseAutomation) {
-    const previousExclusionCount = excludedChanges.length;
-    releaseChanges = excludeReleaseAutomationChanges(
-      releaseChanges,
-      excludedChanges,
-    );
-    for (const exclusion of excludedChanges.slice(previousExclusionCount)) {
-      if (exclusion.detail) fallbackReasons.push(exclusion.detail);
-    }
-  }
   const hasAdditionalSections = Boolean(parsedRelease.sections?.length);
   if (
     !releaseChanges.length &&
@@ -181,6 +169,30 @@ export async function buildOutputFromReleaseNotes(
     releaseChanges,
     excludedChanges,
   );
+  // WHY: Resolve title-only PR identities and author metadata first, then make
+  // the deterministic policy decision while each automation entry is still a
+  // parent PR and before expansion, classification, or WHY extraction.
+  if (!params.includeReleaseAutomation) {
+    releaseChanges = excludeReleaseAutomationChanges(
+      releaseChanges,
+      sourceChanges,
+      excludedChanges,
+      {
+        commits: params.commitList,
+        pullRequestsBySha: params.pullRequestsBySha ?? {},
+        changedFilesBySha: params.changedFilesBySha,
+      },
+    );
+    for (const exclusion of excludedChanges) {
+      if (
+        exclusion.reason === 'release-automation' &&
+        exclusion.detail &&
+        !fallbackReasons.includes(exclusion.detail)
+      ) {
+        fallbackReasons.push(exclusion.detail);
+      }
+    }
+  }
   // WHY: Sub-changes must be expanded after resolving PR numbers via titleToPr
   // and deduping at the PR level, so that any separate release-note items mapped
   // to the same PR are deduplicated first rather than lingering alongside sub-changes.

@@ -186,6 +186,8 @@ export const PUBLIC_OPTIONS: readonly PublicOption[] = [
   {
     purpose: 'Release automation entries',
     cliFlag: '--include-release-automation',
+    actionInput: 'include-release-automation',
+    workflowInput: 'include_release_automation',
     configKey: 'includeReleaseAutomation',
     kind: 'boolean',
     defaultValue: false,

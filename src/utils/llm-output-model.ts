@@ -89,9 +89,45 @@ export async function buildOutputFromModelOrFallback(
     owner,
     repo,
     changedFilesBySha,
+    includeReleaseAutomation: params.includeReleaseAutomation,
   });
+  for (const exclusion of draft.excludedChanges) {
+    if (
+      exclusion.reason === 'release-automation' &&
+      exclusion.detail &&
+      !fallbackReasons.includes(exclusion.detail)
+    ) {
+      fallbackReasons.push(exclusion.detail);
+    }
+  }
 
-  const logsForLLM = buildLogsForLLM(commitList, prMapBySha);
+  const excludedAutomationPrNumbers = new Set(
+    draft.excludedChanges
+      .filter((exclusion) => exclusion.reason === 'release-automation')
+      .map((exclusion) => exclusion.change.pr)
+      .filter((pr): pr is number => pr !== undefined),
+  );
+  const commitsForLLM = excludedAutomationPrNumbers.size
+    ? commitList.filter(
+        (commit) =>
+          ![
+            ...(prMapBySha[commit.sha] ?? []),
+            ...(pullRequestsBySha?.[commit.sha]?.map(({ number }) => number) ??
+              []),
+          ].some((pr) => excludedAutomationPrNumbers.has(pr)),
+      )
+    : commitList;
+  const retainedPrTitles = new Map(
+    draft.changes
+      .filter((change) => change.pr !== undefined)
+      .map((change) => [change.pr, change.rawTitle ?? change.title]),
+  );
+  const mergedPrsForLLM = excludedAutomationPrNumbers.size
+    ? [...retainedPrTitles]
+        .map(([pr, title]) => `- ${title} (#${pr})`)
+        .join('\n')
+    : prs;
+  const logsForLLM = buildLogsForLLM(commitsForLLM, prMapBySha);
   const editorialChanges = draft.changes.map((change) => ({
     id: change.id,
     title: change.title,
@@ -106,7 +142,7 @@ export async function buildOutputFromModelOrFallback(
     prevTag: prevRef,
     releaseBody,
     gitLog: logsForLLM,
-    mergedPRs: prs,
+    mergedPRs: mergedPrsForLLM,
     changelog: existingChangelog,
     language,
     customInstructions,
