@@ -8,7 +8,6 @@ type SidebarProps = {
 };
 
 const navigation = [
-  { label: 'Home', href: '/', page: 'home' },
   { label: 'Introduction', href: '/introduction', page: 'introduction' },
   { label: 'Setup', href: '/setup', page: 'setup' },
   { label: 'Usage', href: '/usage', page: 'usage' },
