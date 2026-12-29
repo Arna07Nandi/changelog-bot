@@ -48,7 +48,7 @@ export function Sidebar({ open, currentPage, onNavigate }: SidebarProps) {
               aria-current={isActive ? 'page' : undefined}
               onClick={onNavigate}
             >
-              {item.label}
+              <span className='nav-label'>{item.label}</span>
             </Link>
           );
         })}
