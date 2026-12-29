@@ -352,6 +352,12 @@ h2 {
 .intro-limitations li {
   padding-left: 3px;
 }
+.intro-limitations,
+.setup-auth-list,
+.usage-list,
+.ai-list {
+  list-style-type: disc;
+}
 .intro-limitations li::marker,
 .setup-auth-list li::marker,
 .usage-list li::marker,
