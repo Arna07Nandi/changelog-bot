@@ -11,6 +11,9 @@ const sourceSans3 = Source_Sans_3({
 export const metadata: Metadata = {
   title: 'changelog-bot docs',
   description: 'Documentation for changelog-bot.',
+  icons: {
+    icon: '/favicon.png',
+  },
 };
 
 export default function RootLayout({
