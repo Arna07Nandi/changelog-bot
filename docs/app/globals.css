@@ -957,7 +957,8 @@ h2 {
 }
 .docs-page-link-card {
   height: 100%;
-  border-color: var(--line);
+  border-color: var(--ink);
+  background-color: var(--page);
   transition: border-color 180ms ease;
 }
 .docs-page-link:hover .docs-page-link-card,
@@ -979,7 +980,7 @@ h2 {
 .docs-page-link-title {
   display: inline-block;
   max-width: 100%;
-  color: var(--accent);
+  color: var(--ink);
   font-size: 18px;
   line-height: 1;
 }
