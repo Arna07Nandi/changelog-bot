@@ -1080,6 +1080,15 @@ describe('compareDeterminismRuns', () => {
     );
     expect(artifacts[1]?.diffFromRun1).toContain('-"old"');
     expect(artifacts[1]?.diffFromRun1).toContain('+"new"');
+    const determinism = compareDeterminismRuns(markdownByAudience, 2);
+    expect(
+      resolveRealRepoEvalExitCode({
+        caseCount: 1,
+        notEvaluated: 0,
+        zeroToleranceFailures: 0,
+        determinismFailures: countDeterminismFailures([{ determinism }]),
+      }),
+    ).toBe(1);
     expect(
       createDeterminismFailureArtifacts(
         'case-a',
