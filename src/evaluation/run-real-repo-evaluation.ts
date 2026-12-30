@@ -19,10 +19,19 @@ import {
   type RealRepoEvaluationCase,
 } from '@/evaluation/real-repo-evaluation.js';
 import type { MetadataLookupFailureReason } from '@/types/github.js';
+import { isArray, isNumber, isRecord, isString } from '@/utils/is.js';
 
 const DEFAULT_OUTPUT_DIRECTORY = path.join('evaluations', 'reports');
 const DEFAULT_CACHE_DIRECTORY = path.join('evaluations', 'real-repo', '.cache');
 const AUDIENCES = ['all', 'user'] as const;
+const DRY_RUN_REPORT_HEADER = '==== DRY RUN (no PR) ====';
+const MAX_DIAGNOSTIC_REASON_COUNT = 20;
+const MAX_DIAGNOSTIC_REASON_LENGTH = 1000;
+const MIN_CREDENTIAL_TOKEN_SUFFIX_LENGTH = 20;
+const CREDENTIAL_LIKE_TOKEN_PATTERN = new RegExp(
+  `\\b(?:gh[pousr]_[A-Za-z0-9_]{${MIN_CREDENTIAL_TOKEN_SUFFIX_LENGTH},}|github_pat_[A-Za-z0-9_]{${MIN_CREDENTIAL_TOKEN_SUFFIX_LENGTH},})\\b`,
+  'g',
+);
 
 type RunnerOptions = {
   caseIds?: string[];
@@ -100,12 +109,26 @@ const METADATA_FAILURE_REASONS: MetadataLookupFailureReason[] = [
 ];
 
 function sanitizeDiagnosticText(value: unknown): string {
-  if (typeof value !== 'string') return '';
+  if (!isString(value)) return '';
   return value
-    .replace(/\b(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/g, '[REDACTED]')
+    .replace(CREDENTIAL_LIKE_TOKEN_PATTERN, '[REDACTED]')
     .replace(/\bBearer\s+\S+/gi, 'Bearer [REDACTED]')
     .replace(/\b(password|token|api[_-]?key|authorization)\s*[:=]\s*[^\s,;]+/gi, '$1=[REDACTED]')
-    .slice(0, 1000);
+    .slice(0, MAX_DIAGNOSTIC_REASON_LENGTH);
+}
+
+function asRecord(value: unknown): Record<string, unknown> | undefined {
+  return isRecord(value) && !isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+}
+
+function sanitizeReasonList(value: unknown): string[] {
+  if (!isArray(value)) return [];
+  return value
+    .slice(0, MAX_DIAGNOSTIC_REASON_COUNT)
+    .map(sanitizeDiagnosticText)
+    .filter(Boolean);
 }
 
 /**
@@ -124,57 +147,43 @@ export function sanitizeRunDiagnostics(
     };
   }
   const report = parseResult.report;
-  if (typeof report !== 'object' || report === null) {
+  const record = asRecord(report);
+  if (!record) {
     return {
       diagnosticsParseStatus: 'malformed',
       diagnosticsFallback: 'JSON diagnostic report was not an object',
       fallbackReasons: [],
     };
   }
-  const record = report as Record<string, unknown>;
-  const stringList = (value: unknown): string[] =>
-    Array.isArray(value)
-      ? value
-          .slice(0, 20)
-          .map(sanitizeDiagnosticText)
-          .filter(Boolean)
-      : [];
-  const sourceMetadata =
-    typeof record.metadata === 'object' && record.metadata !== null
-      ? (record.metadata as Record<string, unknown>)
-      : undefined;
+  const sourceMetadata = asRecord(record.metadata);
 
   if (!sourceMetadata) {
     return {
       diagnosticsParseStatus: 'parsed',
-      fallbackReasons: stringList(record.fallbackReasons),
+      fallbackReasons: sanitizeReasonList(record.fallbackReasons),
     };
   }
 
-  const sourceFailureCounts =
-    typeof sourceMetadata.failureCounts === 'object' &&
-    sourceMetadata.failureCounts !== null
-      ? (sourceMetadata.failureCounts as Record<string, unknown>)
-      : {};
+  const sourceFailureCounts = asRecord(sourceMetadata.failureCounts) ?? {};
   const failureCounts: Partial<Record<MetadataLookupFailureReason, number>> = {};
   for (const reason of METADATA_FAILURE_REASONS) {
     const count = sourceFailureCounts[reason];
-    if (typeof count === 'number' && Number.isFinite(count)) {
+    if (isNumber(count) && Number.isFinite(count)) {
       failureCounts[reason] = count;
     }
   }
   const count = (value: unknown): number =>
-    typeof value === 'number' && Number.isFinite(value) ? value : 0;
+    isNumber(value) && Number.isFinite(value) ? value : 0;
 
   return {
     diagnosticsParseStatus: 'parsed',
-    fallbackReasons: stringList(record.fallbackReasons),
+    fallbackReasons: sanitizeReasonList(record.fallbackReasons),
     metadata: {
       totalLookups: count(sourceMetadata.totalLookups),
       successfulLookups: count(sourceMetadata.successfulLookups),
       degradedLookups: count(sourceMetadata.degradedLookups),
       failureCounts,
-      fallbackReasons: stringList(sourceMetadata.fallbackReasons),
+      fallbackReasons: sanitizeReasonList(sourceMetadata.fallbackReasons),
     },
   };
 }
@@ -187,15 +196,15 @@ export function sanitizeRunDiagnostics(
 export function parseDryRunJsonDiagnostics(
   stdout: string,
 ): DryRunDiagnosticsParseResult {
-  const header = '==== DRY RUN (no PR) ====';
-  const headerIndex = stdout.indexOf(header);
+  const headerIndex = stdout.indexOf(DRY_RUN_REPORT_HEADER);
   if (headerIndex < 0) {
     return {
       status: 'missing',
       fallbackReason: 'Dry-run JSON report header was not found',
     };
   }
-  const start = stdout.indexOf('\n', headerIndex + header.length) + 1;
+  const start =
+    stdout.indexOf('\n', headerIndex + DRY_RUN_REPORT_HEADER.length) + 1;
   if (start === 0 || stdout[start] !== '{') {
     return {
       status: 'malformed',
