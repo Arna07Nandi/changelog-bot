@@ -54,9 +54,7 @@ function PageLinkCard({
   direction: 'previous' | 'next';
 }) {
   const title =
-    direction === 'next'
-      ? `Next: ${page.label} →`
-      : `← Previous: ${page.label}`;
+    direction === 'next' ? `Next: ${page.label}` : `Back: ${page.label}`;
 
   return (
     <Link
