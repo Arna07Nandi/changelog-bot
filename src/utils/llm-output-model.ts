@@ -6,6 +6,7 @@ import { reconcileEditorialOutput } from '@/utils/editorial.js';
 import { validateReleaseResult } from '@/utils/release-validation.js';
 import { filterReleaseDraftByAudience } from '@/utils/audience-filter.js';
 import { removeExcludedReleaseNoteSources } from '@/utils/release-notes.js';
+import { isNotNil } from '@/utils/is.js';
 import {
   DEFAULT_PR_LABELS,
   PR_TITLE_PREFIX,
@@ -106,7 +107,7 @@ export async function buildOutputFromModelOrFallback(
     draft.excludedChanges
       .filter((exclusion) => exclusion.reason === 'release-automation')
       .map((exclusion) => exclusion.change.pr)
-      .filter((pr): pr is number => pr !== undefined),
+      .filter(isNotNil),
   );
   const excludedReleaseNoteSources = draft.excludedChanges
     .filter(
@@ -131,11 +132,12 @@ export async function buildOutputFromModelOrFallback(
           ].some((pr) => excludedAutomationPrNumbers.has(pr)),
       )
     : commitList;
-  const retainedPrTitles = new Map(
-    draft.changes
-      .filter((change) => change.pr !== undefined)
-      .map((change) => [change.pr, change.rawTitle ?? change.title]),
-  );
+  const retainedPrTitles = new Map<number, string>();
+  for (const change of draft.changes) {
+    if (isNotNil(change.pr)) {
+      retainedPrTitles.set(change.pr, change.rawTitle ?? change.title);
+    }
+  }
   const mergedPrsForLLM = excludedAutomationPrNumbers.size
     ? [...retainedPrTitles]
         .map(([pr, title]) => `- ${title} (#${pr})`)
