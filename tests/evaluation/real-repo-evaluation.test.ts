@@ -528,8 +528,8 @@ describe('scoreAudienceRun', () => {
         '',
         '### Fixed',
         '',
-        '- categorize release automation as chore by @nyaomaru in [#247](https://github.com/nyaomaru/changelog-bot/pull/247)',
-        '- categorize release automation as chore by @nyaomaru in [#247](https://github.com/nyaomaru/changelog-bot/pull/247)',
+        '- categorize release automation as chore by @nyaomaru in [#247](https://example.com/not-a-github-pr/247)',
+        '- categorize release automation as chore by @nyaomaru in [#247](https://example.com/not-a-github-pr/247)',
         '',
         '### Docs',
         '',
@@ -552,43 +552,69 @@ describe('scoreAudienceRun', () => {
     expect(byName.compare_link_refs?.status).toBe('FAIL');
   });
 
-  test('scores the changelog-bot v0.9.1 all-audience fixture as PASS for deterministic checks', () => {
-    const evaluationCase = loadCase('changelog-bot-v0.9.1');
-    const parsed = parseChangelogRelease(
-      [
-        '# Changelog',
-        '',
-        '## [v0.9.1] - 2026-10-18',
-        '',
-        '### Fixed',
-        '',
-        '- categorize release automation as chore by @nyaomaru in [#247](https://github.com/nyaomaru/changelog-bot/pull/247)',
-        '',
-        '### Docs',
-        '',
-        '- 0.9.0 by @github-actions[bot] in [#245](https://github.com/nyaomaru/changelog-bot/pull/245)',
-        '',
-        '### Chore',
-        '',
-        '- Release: 0.9.1 by @github-actions[bot] in [#248](https://github.com/nyaomaru/changelog-bot/pull/248)',
-        '',
-        '[v0.9.1]: https://github.com/necoz-oss/changelog-bot/compare/v0.9.0...v0.9.1',
-        '**Full Changelog**: https://github.com/necoz-oss/changelog-bot/compare/v0.9.0...v0.9.1',
-      ].join('\n'),
-      'release',
-    );
+  test.each([
+    {
+      caseId: 'changelog-bot-v0.9.1',
+      version: 'v0.9.1',
+      previousVersion: 'v0.9.0',
+      requiredEntry:
+        '- categorize release automation as chore by @nyaomaru in [#247](https://github.com/necoz-oss/changelog-bot/pull/247)',
+      excludedEntries: [
+        '- 0.9.0 by @github-actions[bot] in [#245](https://github.com/necoz-oss/changelog-bot/pull/245)',
+        '- Release: 0.9.1 by @github-actions[bot] in [#248](https://github.com/necoz-oss/changelog-bot/pull/248)',
+      ],
+    },
+    {
+      caseId: 'changelog-bot-v0.11.1',
+      version: 'v0.11.1',
+      previousVersion: 'v0.11.0',
+      requiredEntry:
+        '- migrate to necoz-oss organization by @nyaomaru in [#293](https://github.com/necoz-oss/changelog-bot/pull/293)',
+      excludedEntries: [
+        '- 0.11.0 by @github-actions[bot] in [#292](https://github.com/necoz-oss/changelog-bot/pull/292)',
+        '- Release: 0.11.1 by @github-actions[bot] in [#294](https://github.com/necoz-oss/changelog-bot/pull/294)',
+      ],
+    },
+  ])(
+    'enforces the default release automation contract for $caseId',
+    ({ caseId, version, previousVersion, requiredEntry, excludedEntries }) => {
+      const evaluationCase = loadCase(caseId);
+      const score = (entries: string[]) => {
+        const markdown = [
+          '# Changelog',
+          '',
+          `## [${version}] - 2026-10-18`,
+          '',
+          '### Changes',
+          '',
+          ...entries,
+          '',
+          `[${version}]: https://github.com/necoz-oss/changelog-bot/compare/${previousVersion}...${version}`,
+        ].join('\n');
+        return Object.fromEntries(
+          scoreAudienceRun(
+            evaluationCase,
+            'all',
+            parseChangelogRelease(markdown, 'release'),
+          ).map((metric) => [metric.metric, metric.status]),
+        );
+      };
 
-    const metrics = scoreAudienceRun(evaluationCase, 'all', parsed);
-    const byName = Object.fromEntries(
-      metrics.map((metric) => [metric.metric, metric.status]),
-    );
-    expect(byName.incorrect_release_version).toBe('PASS');
-    expect(byName.broken_markdown_structure).toBe('PASS');
-    expect(byName.duplicate_entries).toBe('PASS');
-    expect(byName.incorrect_source_links).toBe('PASS');
-    expect(byName.missing_expected_changes).toBe('PASS');
-    expect(byName.compare_link_refs).toBe('PASS');
-  });
+      const defaultMetrics = score([requiredEntry]);
+      expect(defaultMetrics.incorrect_source_links).toBe('PASS');
+      expect(defaultMetrics.missing_expected_changes).toBe('PASS');
+      expect(defaultMetrics.audience_filtering_false_positive).toBe('PASS');
+
+      const includedAutomationMetrics = score([
+        requiredEntry,
+        ...excludedEntries,
+      ]);
+      expect(includedAutomationMetrics.incorrect_source_links).toBe('PASS');
+      expect(includedAutomationMetrics.audience_filtering_false_positive).toBe(
+        'FAIL',
+      );
+    },
+  );
 
   test('fails a required PR link that points at an unrelated repository with the same PR number', () => {
     const evaluationCase = loadCase('changelog-bot-v0.9.1');
@@ -700,7 +726,7 @@ describe('scoreAudienceRun', () => {
       expect(metric?.status).toBe('FAIL');
     });
 
-    test('FAILs a historical repository for a case that does not list it', () => {
+    test('FAILs a historical repository for a required source link', () => {
       const markdown = [
         '# Changelog',
         '',
@@ -708,15 +734,15 @@ describe('scoreAudienceRun', () => {
         '',
         '### Fixed',
         '',
-        '- point links at necoz-oss by @nyaomaru in [#292](https://github.com/nyaomaru/changelog-bot/pull/292)',
-        '- point links at necoz-oss by @nyaomaru in [#293](https://github.com/necoz-oss/changelog-bot/pull/293)',
+        '- point links at necoz-oss by @nyaomaru in [#293](https://github.com/nyaomaru/changelog-bot/pull/293)',
+        '- point links at necoz-oss by @nyaomaru in [#293](https://github.com/nyaomaru/changelog-bot/pull/293)',
         '- Release: 0.11.1 by @github-actions[bot] in [#294](https://github.com/necoz-oss/changelog-bot/pull/294)',
         '',
         '[v0.11.1]: https://github.com/necoz-oss/changelog-bot/compare/v0.11.0...v0.11.1',
       ].join('\n');
       const metric = sourceLinkMetricFor('changelog-bot-v0.11.1', markdown);
       expect(metric?.status).toBe('FAIL');
-      expect(metric?.detail).toContain('necoz-oss/changelog-bot/pull/292');
+      expect(metric?.detail).toContain('necoz-oss/changelog-bot/pull/293');
     });
   });
 
