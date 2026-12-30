@@ -30,9 +30,9 @@ const COMPARE_RANGE_REF_COUNT = 2;
 const PR_URL_RE = /https?:\/\/\S+\/pull\/(\d+)/;
 const PR_REF_RE = /\(#?(\d+)\)|#(\d+)/;
 const AUTHOR_SUFFIX_RE = /\s+by\s+@([A-Za-z0-9_-]+(?:\[bot\])?)\s*$/i;
-const TRAILING_AUTHOR_CONNECTORS_RE =
+const AUTHOR_SUFFIX_WITH_TRAILING_CONNECTORS_RE =
   /(\s+by\s+@[A-Za-z0-9_-]+(?:\[bot\])?)(?:\s+(?:by|in))+\s*$/i;
-const TRAILING_PR_CONNECTOR_RE = /\s+in\s*$/i;
+const TRAILING_PR_REFERENCE_CONNECTOR_RE = /\s+in\s*$/i;
 const TYPOGRAPHIC_APOSTROPHE_RE = /[’`´]/g;
 const HTML_COMMENT_LINE_RE = /^\s*<!--.*-->\s*$/;
 const COLLAPSE_WHITESPACE_RE = /\s+/g;
@@ -46,13 +46,13 @@ function stripBulletPrefix(input: string): string {
   return input.replace(BULLET_PREFIX_RE, '').trim();
 }
 
-function stripTrailingByIn(input: string): string {
-  // WHY: Only remove connector noise following a recognizable author suffix.
-  // A trailing `by` can be part of a title; `in` alone is the PR connector.
+function stripTrailingAttributionConnectors(input: string): string {
+  // WHY: PR extraction can leave `in` behind, while malformed duplicate
+  // connectors can follow an author suffix. Preserve title words like `login`.
   const trimmed = input.trim();
   return trimmed
-    .replace(TRAILING_AUTHOR_CONNECTORS_RE, '$1')
-    .replace(TRAILING_PR_CONNECTOR_RE, '');
+    .replace(AUTHOR_SUFFIX_WITH_TRAILING_CONNECTORS_RE, '$1')
+    .replace(TRAILING_PR_REFERENCE_CONNECTOR_RE, '');
 }
 
 function extractAuthor(text: string): { author?: string; text: string } {
@@ -128,11 +128,13 @@ function parseReleaseLine(
   const { pr, url, text: extractedText } = extractPr(text, repo);
   // WHY: Removing a trailing PR link/reference leaves its `in` connector behind
   // when GitHub places author attribution before the link.
-  const textWithoutPr = pr ? stripTrailingByIn(extractedText) : extractedText;
+  const textWithoutPr = pr
+    ? stripTrailingAttributionConnectors(extractedText)
+    : extractedText;
   const { author, text: authorStripped } = extractAuthor(textWithoutPr);
   const rawTitle =
     pr && author
-      ? authorStripped.replace(TRAILING_PR_CONNECTOR_RE, '')
+      ? stripTrailingAttributionConnectors(authorStripped)
       : authorStripped;
   const title = stripConventionalPrefix(rawTitle);
   if (!title) return undefined;
