@@ -39,6 +39,24 @@ const ISSUE_REF_RE =
   /(?:fix(?:e[sd])?|close[sd]?|resolve[sd]?)\s+#\d+|https:\/\/github\.com\/[^/\s]+\/[^/\s]+\/issues\/\d+/i;
 const NON_SIGNAL_RE = /\b(changelog|readme|typo|format|lint|refactor only)\b/i;
 const BOT_AUTHOR_RE = /(?:\[bot\]|bot$|renovate|dependabot)/i;
+const WHY_TRUST_SCORE = {
+  highBucket: 9,
+  strongSection: 4,
+  otherSection: 2,
+  explicitSectionLabel: 2,
+  rationaleMarker: 3,
+  problemMarker: 2,
+  rationaleInDescription: 2,
+  issueReference: 1,
+  candidateLength: 1,
+  nonAsciiCandidate: 6,
+  nonSignalPenalty: -2,
+} as const;
+const WHY_TRUST_LENGTH = {
+  rationaleSignal: 60,
+  extendedCandidate: 500,
+  nonAsciiSignal: 40,
+} as const;
 
 // WHY: Reserve a portion of candidate budget for linked issues so voluminous PR descriptions
 // do not starve issue rationale, while still prioritizing explicit PR rationale sections.
@@ -75,7 +93,7 @@ type CandidateEntry = {
 };
 
 function trustBucketForScore(score: number): WhyTrustBucket {
-  if (score >= 9) return 'high';
+  if (score >= WHY_TRUST_SCORE.highBucket) return 'high';
   if (score >= WHY_MIN_MODEL_TRUST_SCORE) return 'medium';
   if (score > 0) return 'low';
   return 'none';
@@ -111,9 +129,9 @@ function scoreCandidateMaterial(
   if (
     sections.some((section) => STRONG_CANONICAL_SECTION_NAMES.has(section.name))
   ) {
-    score += 4;
+    score += WHY_TRUST_SCORE.strongSection;
   } else if (sections.length > 0) {
-    score += 2;
+    score += WHY_TRUST_SCORE.otherSection;
   }
   if (
     sections.some(
@@ -123,7 +141,7 @@ function scoreCandidateMaterial(
           (section.source === 'inline-label' && section.name === 'problem')),
     )
   ) {
-    score += 2;
+    score += WHY_TRUST_SCORE.explicitSectionLabel;
   }
   const hasInlineWhyLabel = sections.some(
     (section) => section.name === 'why' && section.source === 'inline-label',
@@ -143,8 +161,8 @@ function scoreCandidateMaterial(
     RATIONALE_MARKER_RE.test(candidateText) ||
     hasInlineWhyLabel ||
     (hasProblemSection && hasConcreteProblemMarker);
-  if (hasRationaleMarker) score += 3;
-  if (hasProblemMarker) score += 2;
+  if (hasRationaleMarker) score += WHY_TRUST_SCORE.rationaleMarker;
+  if (hasProblemMarker) score += WHY_TRUST_SCORE.problemMarker;
   // WHY: Description prose must explicitly signal rationale. An inline Why
   // label is equally explicit even though container extraction removes its
   // Description parent.
@@ -153,20 +171,27 @@ function scoreCandidateMaterial(
     (hasInlineWhyLabel ||
       sections.some((section) => section.name === 'description'))
   ) {
-    score += 2;
+    score += WHY_TRUST_SCORE.rationaleInDescription;
   }
-  if (ISSUE_REF_RE.test(body)) score += 1;
-  if (candidateText.length >= 60) score += 1;
-  if (candidateText.length > 500) score += 1;
-  if (containsNonAscii(candidateText) && candidateText.length >= 40) {
-    score += 6;
+  if (ISSUE_REF_RE.test(body)) score += WHY_TRUST_SCORE.issueReference;
+  if (candidateText.length >= WHY_TRUST_LENGTH.rationaleSignal) {
+    score += WHY_TRUST_SCORE.candidateLength;
+  }
+  if (candidateText.length > WHY_TRUST_LENGTH.extendedCandidate) {
+    score += WHY_TRUST_SCORE.candidateLength;
+  }
+  if (
+    containsNonAscii(candidateText) &&
+    candidateText.length >= WHY_TRUST_LENGTH.nonAsciiSignal
+  ) {
+    score += WHY_TRUST_SCORE.nonAsciiCandidate;
   }
   if (
     NON_SIGNAL_RE.test(candidateText) &&
     !hasRationaleMarker &&
     !hasProblemMarker
   ) {
-    score -= 2;
+    score += WHY_TRUST_SCORE.nonSignalPenalty;
   }
 
   return Math.max(score, 0);

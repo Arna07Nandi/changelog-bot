@@ -18,6 +18,9 @@ export const DEFAULT_WHY_MAX_CHARS_PER_PR = 800;
 /** Minimum line character length for usable WHY candidate snippets. */
 export const MIN_WHY_CANDIDATE_LINE_LENGTH = 16;
 
+/** Maximum character length for one complete provider WHY evidence snippet. */
+export const MAX_WHY_CANDIDATE_LINE_LENGTH = 240;
+
 /** Minimum accepted model confidence by default. */
 export const DEFAULT_WHY_CONFIDENCE = 'medium' as const;
 

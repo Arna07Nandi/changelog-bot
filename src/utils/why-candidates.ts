@@ -1,4 +1,7 @@
-import { MIN_WHY_CANDIDATE_LINE_LENGTH } from '@/constants/why.js';
+import {
+  MAX_WHY_CANDIDATE_LINE_LENGTH,
+  MIN_WHY_CANDIDATE_LINE_LENGTH,
+} from '@/constants/why.js';
 import {
   WHY_SECTION_ALIASES,
   type WhyCanonicalSectionName,
@@ -36,6 +39,13 @@ const CONTAINER_CANONICAL_SECTION_NAMES = new Set<WhyCanonicalSectionName>([
 ]);
 const PLACEHOLDER_LINE_RE =
   /^(?:n\/a|na|none|no response|not applicable|todo|tbd|please describe\b.*|please explain\b.*|describe the\b.*|add context\b.*|enter details\b.*|_+|-+|\.+)$/i;
+const SENTENCE_BOUNDARY_RE = /[.!?]["'”’)]*\s+(?=[A-Z0-9`"'([{])/g;
+const COMMON_SENTENCE_ABBREVIATION_RE =
+  /^(?:e\.g\.|i\.e\.|etc\.|vs\.|dr\.|mr\.|mrs\.|ms\.|prof\.|inc\.|no\.|approx\.)$/;
+const TECHNICAL_IDENTIFIER_END_RE =
+  /\b(?:v?\d+(?:\.\d+)+|[\w$]+(?:\.[\w$]+)+)$/;
+const QUALIFICATION_CONTINUATION_RE =
+  /^(?:although|but|except|however|instead|only|unless|whereas|which|while)\b/i;
 
 export type ExtractedSections = {
   /** Extracted text snippets from target sections. */
@@ -231,15 +241,16 @@ function cleanCandidateLine(line: string): string {
  * @returns Complete sentence snippets; unsplittable long sentences stay intact for the caller to reject.
  */
 function splitLongCandidateLine(line: string): string[] {
-  if (line.length <= 240) return [line];
+  if (line.length <= MAX_WHY_CANDIDATE_LINE_LENGTH) return [line];
   if (!hasSafeInlineMarkdown(line)) return [];
 
   const sentences: string[] = [];
   let sentenceStart = 0;
-  const boundaryPattern = /[.!?]["'”’)]*\s+(?=[A-Z0-9`"'([{])/g;
-  for (const match of line.matchAll(boundaryPattern)) {
+  for (const match of line.matchAll(SENTENCE_BOUNDARY_RE)) {
     const matchStart = match.index ?? 0;
-    const punctuationEnd = matchStart + match[0].search(/\s/);
+    const punctuationEndOffset = match[0].search(/\s/);
+    if (punctuationEndOffset < 0) continue;
+    const punctuationEnd = matchStart + punctuationEndOffset;
     const beforeBoundary = line.slice(sentenceStart, punctuationEnd).trim();
     const afterBoundary = line.slice(matchStart + match[0].length).trimStart();
     if (
@@ -261,29 +272,28 @@ function splitLongCandidateLine(line: string): string[] {
   const finalSentence = line.slice(sentenceStart).trim();
   if (!finalSentence || !hasSafeInlineMarkdown(finalSentence)) return [];
   sentences.push(finalSentence);
-  if (sentences.some((sentence) => sentence.length > 240)) return [];
+  if (
+    sentences.some(
+      (sentence) => sentence.length > MAX_WHY_CANDIDATE_LINE_LENGTH,
+    )
+  ) {
+    return [];
+  }
   return sentences;
 }
 
 function isConservativeNonBoundary(before: string, after: string): boolean {
   const finalToken = before.match(/(?:[\p{L}]+\.){1,4}$/u)?.[0]?.toLowerCase();
-  if (
-    finalToken &&
-    /^(?:e\.g\.|i\.e\.|etc\.|vs\.|dr\.|mr\.|mrs\.|ms\.|prof\.|inc\.|no\.|approx\.)$/.test(
-      finalToken,
-    )
-  ) {
+  if (finalToken && COMMON_SENTENCE_ABBREVIATION_RE.test(finalToken)) {
     return true;
   }
   if (/\b(?:[A-Z]\.){1,3}$/.test(before)) return true;
-  if (/\b(?:v?\d+(?:\.\d+)+|[\w$]+(?:\.[\w$]+)+)$/.test(before)) {
+  if (TECHNICAL_IDENTIFIER_END_RE.test(before)) {
     return true;
   }
   // Keep a qualification with the sentence it qualifies rather than presenting
   // it as independent evidence after splitting.
-  return /^(?:although|but|except|however|instead|only|unless|whereas|which|while)\b/i.test(
-    after,
-  );
+  return QUALIFICATION_CONTINUATION_RE.test(after);
 }
 
 function isPlaceholderLine(line: string): boolean {
@@ -366,12 +376,12 @@ export function buildWhyCandidateSnippets(
         // WHY: Long evidence is kept verbatim apart from edge whitespace; internal
         // spacing can be meaningful inside Markdown code spans and link syntax.
         const compactLine =
-          line.length > 240
+          line.length > MAX_WHY_CANDIDATE_LINE_LENGTH
             ? sentence.trim()
             : sentence.replace(/\s+/g, ' ').trim();
         if (compactLine.length < MIN_WHY_CANDIDATE_LINE_LENGTH) continue;
         // WHY: Never present a clipped line as complete evidence.
-        if (compactLine.length > 240) continue;
+        if (compactLine.length > MAX_WHY_CANDIDATE_LINE_LENGTH) continue;
         snippets.push(compactLine);
         if (snippets.join('\n').length >= maxCharsPerPr) {
           return boundSnippets(snippets, maxCharsPerPr);

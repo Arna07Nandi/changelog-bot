@@ -1,5 +1,6 @@
 import { describe, expect, test } from '@jest/globals';
 
+import { MAX_WHY_CANDIDATE_LINE_LENGTH } from '@/constants/why.js';
 import { buildWhyCandidateSnippets } from '@/utils/why-candidates.js';
 
 function candidates(line: string): string[] {
@@ -23,7 +24,11 @@ describe('buildWhyCandidateSnippets long Markdown candidates', () => {
     );
 
     expect(output.join(' ')).toContain('``call("first. Second", value)``');
-    expect(output.every((candidate) => candidate.length <= 240)).toBe(true);
+    expect(
+      output.every(
+        (candidate) => candidate.length <= MAX_WHY_CANDIDATE_LINE_LENGTH,
+      ),
+    ).toBe(true);
   });
 
   test('does not split sentence-like punctuation in a link destination', () => {
@@ -33,7 +38,11 @@ describe('buildWhyCandidateSnippets long Markdown candidates', () => {
 
     expect(output.join(' ')).toContain('[first. Second linked issue]');
     expect(output.join(' ')).toContain('"first. Second title"');
-    expect(output.every((candidate) => candidate.length <= 240)).toBe(true);
+    expect(
+      output.every(
+        (candidate) => candidate.length <= MAX_WHY_CANDIDATE_LINE_LENGTH,
+      ),
+    ).toBe(true);
   });
 
   test('omits a long sentence with no safe sentence boundary', () => {
@@ -50,7 +59,11 @@ describe('buildWhyCandidateSnippets long Markdown candidates', () => {
       const output = candidates(text);
 
       expect(output.join(' ')).toContain(identifier);
-      expect(output.every((candidate) => candidate.length <= 240)).toBe(true);
+      expect(
+        output.every(
+          (candidate) => candidate.length <= MAX_WHY_CANDIDATE_LINE_LENGTH,
+        ),
+      ).toBe(true);
     },
   );
 
