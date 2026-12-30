@@ -64,7 +64,10 @@ function PageLinkCard({
     >
       <Card className='docs-page-link-card'>
         <CardHeader className='docs-page-link-header'>
-          <CardTitle className='docs-page-link-title'>{title}</CardTitle>
+          <div className='docs-page-link-heading'>
+            <CardTitle className='docs-page-link-title'>{title}</CardTitle>
+            <span className='docs-page-link-underline' aria-hidden='true' />
+          </div>
           <p className='docs-page-link-description'>{page.description}</p>
         </CardHeader>
       </Card>
