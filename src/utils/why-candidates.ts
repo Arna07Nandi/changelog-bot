@@ -152,7 +152,7 @@ function extractInlineTargetLabels(body: string): ExtractedSection[] {
         contentIndex += 1
       ) {
         const contentLine = lines[contentIndex] ?? '';
-        if (!contentLine.trim()) continue;
+        if (!contentLine.trim()) break;
         if (
           /^\s*(?:[-*+]\s+|\d+[.)]\s+)/.test(contentLine) ||
           /^\s*\|.*\|\s*$/.test(contentLine)
@@ -398,9 +398,21 @@ export function buildWhyCandidateSnippets(
   for (const source of sources) {
     const cleanedLines: string[] = [];
     let evidenceContext: string | undefined;
+    let suppressUnintroducedStructuredRows = false;
     for (const rawLine of source.text.split('\n')) {
       const line = cleanCandidateLine(rawLine);
-      if (!line) continue;
+      if (!line) {
+        if (
+          evidenceContext === undefined &&
+          source.sectionName !== undefined &&
+          RATIONALE_CONTEXT_SECTION_NAMES.has(source.sectionName) &&
+          cleanedLines.length > 0
+        ) {
+          suppressUnintroducedStructuredRows = true;
+        }
+        evidenceContext = undefined;
+        continue;
+      }
       if (isTemplateFieldLabel(line)) {
         if (source.stopAtTemplateLabel) break;
         continue;
@@ -409,19 +421,21 @@ export function buildWhyCandidateSnippets(
       const isStructuredRow =
         /^\s*(?:[-*+]\s+|\d+[.)]\s+)/.test(rawLine) ||
         /^\s*\|.*\|\s*$/.test(rawLine);
+      if (isStructuredRow && suppressUnintroducedStructuredRows) continue;
       if (isStructuredRow && evidenceContext) {
         const contextualCandidate = `${evidenceContext} ${line}`;
         // WHY: Measurement and other structured rows often explain a nearby
         // problem statement. Keep that relationship only when the complete
         // source wording fits the existing candidate budget and Markdown stays balanced.
-        cleanedLines.push(
+        if (
           contextualCandidate.length <= MAX_WHY_CANDIDATE_LINE_LENGTH &&
-            hasSafeInlineMarkdown(contextualCandidate)
-            ? contextualCandidate
-            : line,
-        );
+          hasSafeInlineMarkdown(contextualCandidate)
+        ) {
+          cleanedLines.push(contextualCandidate);
+        }
         continue;
       }
+      if (!isStructuredRow) suppressUnintroducedStructuredRows = false;
       cleanedLines.push(line);
       // WHY: Inline-label parsing can leave the label's closing emphasis at
       // the start of its extracted text. Drop that unmatched delimiter before
@@ -429,6 +443,7 @@ export function buildWhyCandidateSnippets(
       const contextLine = line.replace(/^(?:\*\*|__)\s+/, '');
       evidenceContext =
         !isStructuredRow &&
+        contextLine.endsWith(':') &&
         (RATIONALE_CONTEXT_RE.test(contextLine) ||
           (source.sectionName !== undefined &&
             RATIONALE_CONTEXT_SECTION_NAMES.has(source.sectionName)))

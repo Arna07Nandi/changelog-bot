@@ -157,6 +157,73 @@ describe('WHY extraction retains structured evidence context', () => {
     }
   });
 
+  test('does not attach implementation rows to a problem statement across a blank line', () => {
+    const result = preprocess(
+      [
+        '## Problem',
+        '',
+        'The current setup is difficult to maintain because routine configuration edits require repeated manual review.',
+        '',
+        '- Update dependencies.',
+        '- Replace the configuration.',
+      ].join('\n'),
+    );
+
+    expect(result.item?.candidates).toContain(
+      'The current setup is difficult to maintain because routine configuration edits require repeated manual review.',
+    );
+    expect(
+      result.item?.candidates.some(
+        (candidate) =>
+          candidate.includes('Update dependencies.') ||
+          candidate.includes('Replace the configuration.'),
+      ),
+    ).toBe(false);
+    expect(result.item?.candidates).toHaveLength(1);
+  });
+
+  test('omits context-dependent rows when pairing would exceed 240 characters', () => {
+    const dependentRow =
+      'This happens only for values accepted by the first check, and the later guard rejects them unless their prototype belongs to the current realm.';
+    const result = preprocess(
+      [
+        '## Problem',
+        '',
+        'The first validation step accepts an object that has already been checked and documented as a plain payload:',
+        `- ${dependentRow}`,
+      ].join('\n'),
+    );
+    const standalone = result.item?.candidates.find((candidate) =>
+      candidate.includes(dependentRow),
+    );
+
+    expect(dependentRow.length).toBeLessThan(240);
+    expect(
+      `The first validation step accepts an object that has already been checked and documented as a plain payload: ${dependentRow}`
+        .length,
+    ).toBeGreaterThan(240);
+    expect(standalone).toBeUndefined();
+  });
+
+  test('omits malformed rows when the contextual candidate cannot be safely preserved', () => {
+    const dependentRow =
+      'This result occurs only for values with foreign prototypes.';
+    const result = preprocess(
+      [
+        '## Problem',
+        '',
+        'The [source reports a validation failure for this case:',
+        `- ${dependentRow}`,
+      ].join('\n'),
+    );
+
+    expect(
+      result.item?.candidates.find((candidate) =>
+        candidate.includes(dependentRow),
+      ),
+    ).toBeUndefined();
+  });
+
   test('drops oversized or malformed evidence instead of clipping or forwarding it', () => {
     const oversized = preprocess(
       [
