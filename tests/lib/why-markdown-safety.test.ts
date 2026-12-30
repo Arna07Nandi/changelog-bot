@@ -52,6 +52,9 @@ describe('WHY Markdown safety', () => {
     '_This is __important___ for users.',
     '***Important* rationale** for users.',
     '___Important__ rationale_ for users.',
+    'Keep **prefix*middle*suffix** unchanged.',
+    'Keep *prefix**middle**suffix* unchanged.',
+    'Keep **first***second* adjacent.',
   ])('preserves %s in the changelog and PR preview', (why) => {
     const item = { ...input(636), sectionTitle: 'Fixed' };
     const { notes } = acceptWhyNotes(output(636, why), [item], 'medium');
@@ -72,6 +75,8 @@ describe('WHY Markdown safety', () => {
   test.each([
     'Keep snake_case identifiers.',
     'Keep foo__bar and foo___bar identifiers.',
+    'Keep path__prefix__ unchanged.',
+    'Keep __path__prefix__ emphasized.',
     'Compute a * b exactly.',
     'Match `[` literally.',
     'Match ``[`foo`` literally.',
@@ -93,6 +98,9 @@ describe('WHY Markdown safety', () => {
     'This is **important*** for users.',
     '** missing opening boundary**',
     '___missing closing boundary ___',
+    'Fix **word*more* for users.',
+    'Fix *word**more** for users.',
+    'Keep path__prefix___ unchanged.',
     '[link](open',
     '[escaped\\]',
   ])('rejects %s', (why) => {
