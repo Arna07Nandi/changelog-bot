@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.0.0] - 2026-12-30
+
+`changelog-bot` v1.0.0 establishes the stable public contract for the CLI, configuration, GitHub Action, and reusable workflow. Existing v0 users can continue with the `@v0` Action and `changelog.yaml` reusable workflow.
+
+### What's included
+
+- Better preservation of explicit rationale evidence and malformed Markdown handling in optional WHY notes. ([#508](https://github.com/necoz-oss/changelog-bot/pull/508), [#525](https://github.com/necoz-oss/changelog-bot/pull/525), [#528](https://github.com/necoz-oss/changelog-bot/pull/528), [#530](https://github.com/necoz-oss/changelog-bot/pull/530), [#532](https://github.com/necoz-oss/changelog-bot/pull/532))
+- Default filtering for proven release-automation housekeeping, including consistent output when GitHub metadata is rate-limited. ([#527](https://github.com/necoz-oss/changelog-bot/pull/527), [#537](https://github.com/necoz-oss/changelog-bot/pull/537))
+- Correct rendering of scoped package names and release-note author attribution. ([#539](https://github.com/necoz-oss/changelog-bot/pull/539))
+- Expanded real-repository release-gate fixtures and retained per-run artifacts for determinism failures. ([#531](https://github.com/necoz-oss/changelog-bot/pull/531), [#534](https://github.com/necoz-oss/changelog-bot/pull/534))
+- Versioned documentation for setup, usage, configuration, and AI/WHY behavior. ([#519](https://github.com/necoz-oss/changelog-bot/pull/519))
+
+[v1.0.0]: https://github.com/necoz-oss/changelog-bot/compare/v0.14.1...v1.0.0
+**Full Changelog**: https://github.com/necoz-oss/changelog-bot/compare/v0.14.1...v1.0.0
+
 ## [v0.14.1] - 2026-12-22
 
 `changelog-bot` v0.14.1 is here! 🎉

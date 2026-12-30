@@ -48,11 +48,12 @@ Outputs:
 | `release-notes` | The generated release section as Markdown, multi-line content preserved. Set only when the `output` input is `stdout`; empty otherwise. |
 
 ```yaml
-- uses: necoz-oss/changelog-bot@v0
+- uses: necoz-oss/changelog-bot@v1.0.0
   id: changelog
   with:
     release-tag: HEAD
     release-name: 1.2.0
+    npm-version: 1.0.0
     output: stdout
 - name: Use the release notes
   env:

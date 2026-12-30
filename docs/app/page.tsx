@@ -27,7 +27,7 @@ jobs:
           npm-version: ${CLI_VERSION}
           dry-run: 'true'`;
 
-const releaseExample = `## [v0.14.1](https://github.com/necoz-oss/changelog-bot/compare/v0.14.0...v0.14.1)
+const releaseExample = `## [v1.0.0](https://github.com/necoz-oss/changelog-bot/compare/v0.14.1...v1.0.0)
 
 ### Fixed
 

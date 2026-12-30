@@ -10,7 +10,7 @@ Releases should feel exciting, not tedious.
 
 `@nyaomaru/changelog-bot` turns Git history, pull requests, and release notes into a readable changelog entry. Preview it locally, write a file, or let a GitHub Action open a pull request. Optional AI can help with prose; deterministic generation works without an AI key.
 
-The project is in the `v0.x` series, so interfaces and behavior may change before `v1.0.0`. Pin an exact version in production workflows. The npm package remains `@nyaomaru/changelog-bot`; GitHub Actions must use `necoz-oss/changelog-bot` because Actions does not follow repository redirects.
+Version `1.0.0` establishes the stable public contract. Existing v0 users can continue with the `@v0` Action and v0 reusable workflow; see the [v1 release tracker](https://github.com/necoz-oss/changelog-bot/issues/409) for release verification. Pin an exact version in production workflows. The npm package remains `@nyaomaru/changelog-bot`; GitHub Actions must use `necoz-oss/changelog-bot` because Actions does not follow repository redirects.
 
 ## Quick start
 
@@ -19,9 +19,9 @@ Requires Node.js `^22.23.4`, `^24.22.1`, or `^26.12.1`. Node.js 24.22.1 or later
 Preview the current checkout without AI or repository write access:
 
 ```sh
-pnpm dlx @nyaomaru/changelog-bot \
+pnpm dlx @nyaomaru/changelog-bot@1.0.0 \
   --release-tag HEAD \
-  --release-name 0.14.2-preview \
+  --release-name 1.0.1-preview \
   --no-ai \
   --dry-run
 ```
@@ -38,7 +38,7 @@ The command prints the proposed `CHANGELOG.md`. Use `--output file` to write loc
 A release entry looks like this:
 
 ```md
-## [v0.14.1](https://github.com/necoz-oss/changelog-bot/compare/v0.14.0...v0.14.1)
+## [v1.0.0](https://github.com/necoz-oss/changelog-bot/compare/v0.14.1...v1.0.0)
 
 ### Changed
 
@@ -62,11 +62,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: necoz-oss/changelog-bot@v0.14.1
+      - uses: necoz-oss/changelog-bot@v1.0.0
         with:
           release-tag: HEAD
-          release-name: 0.14.2-preview
-          npm-version: 0.14.1
+          release-name: 1.0.1-preview
+          npm-version: 1.0.0
           no-ai: 'true'
           dry-run: 'true'
 ```

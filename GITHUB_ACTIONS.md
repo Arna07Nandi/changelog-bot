@@ -2,7 +2,7 @@
 
 Use the `necoz-oss` owner in `uses:`. GitHub Actions does not follow redirects for Actions or reusable workflows, even though web and Git URLs for the old `nyaomaru` owner redirect. The npm package is still `@nyaomaru/changelog-bot`.
 
-Pin a released version for repeatable workflows. For an Action ref that is a branch or commit SHA, set `npm-version` explicitly; the Action derives its npm major from a versioned `@vN` ref. The examples below use v0.14.1.
+Pin a released version for repeatable workflows. For an Action ref that is a branch or commit SHA, set `npm-version` explicitly; the Action derives its npm major from a versioned `@vN` ref. The v1 examples below use v1.0.0. Existing v0 workflows remain available through the v0 Action and reusable workflow.
 
 ## Preview
 
@@ -19,11 +19,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: necoz-oss/changelog-bot@v0.14.1
+      - uses: necoz-oss/changelog-bot@v1.0.0
         with:
           release-tag: HEAD
-          release-name: 0.14.2-preview
-          npm-version: 0.14.1
+          release-name: 1.0.1-preview
+          npm-version: 1.0.0
           no-ai: 'true'
           dry-run: 'true'
 ```
@@ -49,11 +49,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: necoz-oss/changelog-bot@v0.14.1
+      - uses: necoz-oss/changelog-bot@v1.0.0
         with:
           release-tag: ${{ github.event.release.tag_name }}
           release-name: ${{ github.event.release.tag_name }}
-          npm-version: 0.14.1
+          npm-version: 1.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
@@ -63,7 +63,7 @@ The `GITHUB_TOKEN` needs permission to push the changelog branch and create the 
 
 ## Reusable workflow and outputs
 
-Call the v0 reusable workflow from a release workflow. The explicit `REPO_TOKEN` mapping gives it the caller's `GITHUB_TOKEN` for pushing the changelog branch and opening a PR.
+Call the v1 reusable workflow from a release workflow. The explicit `REPO_TOKEN` mapping gives it the caller's `GITHUB_TOKEN` for pushing the changelog branch and opening a PR. The versioned v0 workflow remains at `changelog.yaml` for existing users.
 
 ```yaml
 name: Changelog
@@ -72,14 +72,14 @@ on:
     types: [published]
 jobs:
   changelog:
-    uses: necoz-oss/changelog-bot/.github/workflows/changelog.yaml@v0.14.1
+    uses: necoz-oss/changelog-bot/.github/workflows/changelog-v1.yaml@v1.0.0
     permissions:
       contents: write
       pull-requests: write
     with:
       release_tag: ${{ github.event.release.tag_name }}
       release_name: ${{ github.event.release.tag_name }}
-      npm_version: 0.14.1
+      npm_version: 1.0.0
     secrets:
       REPO_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 ```
