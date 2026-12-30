@@ -86,7 +86,7 @@ const reusableWorkflow = [
   '    types: [published]',
   'jobs:',
   '  changelog:',
-  `    uses: necoz-oss/changelog-bot/.github/workflows/changelog.yaml@v${ACTION_VERSION}`,
+  `    uses: necoz-oss/changelog-bot/.github/workflows/changelog-v1.yaml@v${ACTION_VERSION}`,
   '    permissions:',
   '      contents: write',
   '      pull-requests: write',
