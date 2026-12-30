@@ -43,7 +43,7 @@ export function DocsShell({ children, currentPage }: DocsShellProps) {
           {children}
           <PageNavigation currentPage={currentPage} />
           <footer className='page-footer'>
-            <span>💚 by Necoz</span>
+            <a href='https://github.com/necoz-oss'>💚 by Necoz</a>
             <a href='https://github.com/necoz-oss/changelog-bot'>GitHub ↗</a>
           </footer>
         </main>
