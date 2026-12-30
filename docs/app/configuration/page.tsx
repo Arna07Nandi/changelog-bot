@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 };
 
 const configExample = `{
-  "$schema": "https://raw.githubusercontent.com/necoz-oss/changelog-bot/v0.14.1/public/config.schema.json",
+  "$schema": "https://raw.githubusercontent.com/necoz-oss/changelog-bot/v1.0.0/public/config.schema.json",
   "changelogPath": "CHANGELOG.md",
   "provider": "openai",
   "language": "en",
@@ -128,6 +128,13 @@ const optionGroups: { id: string; title: string; rows: OptionRow[] }[] = [
         description: 'Choose which changes to emphasize for readers.',
         values: '`all`, `user`',
         defaultValue: '`all`',
+      },
+      {
+        name: 'includeReleaseAutomation',
+        description:
+          'Include automated changelog-generation and version-bump pull requests, which are filtered out by default.',
+        values: '`true`, `false`',
+        defaultValue: '`false`',
       },
       {
         name: 'noAi',
@@ -283,6 +290,12 @@ const mappings = [
   ],
   ['--output', 'output', 'output', 'output'],
   ['--audience', 'audience', 'audience', 'audience'],
+  [
+    '--include-release-automation',
+    'includeReleaseAutomation',
+    'include-release-automation',
+    'include_release_automation',
+  ],
   [
     '--heading-link-style',
     'headingLinkStyle',
@@ -454,7 +467,7 @@ export default function ConfigurationPage() {
         <p className='config-callout'>
           Set <code>--config path/to/config.json</code> to use a custom path.
           For editor validation and completions, keep the <code>$schema</code>{' '}
-          property and use the schema published with <code>v0.14.1</code>.
+          property and use the schema published with <code>v1.0.0</code>.
         </p>
         <p className='config-callout'>
           <strong>Precedence:</strong> CLI flags override the config file, and
