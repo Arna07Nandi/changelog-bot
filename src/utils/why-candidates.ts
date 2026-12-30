@@ -37,6 +37,15 @@ const CONTAINER_CANONICAL_SECTION_NAMES = new Set<WhyCanonicalSectionName>([
   'summary',
   'description',
 ]);
+const RATIONALE_CONTEXT_SECTION_NAMES = new Set<WhyCanonicalSectionName>([
+  'why',
+  'reason',
+  'because',
+  'motivation',
+  'context',
+  'problem',
+  'rationale',
+]);
 const PLACEHOLDER_LINE_RE =
   /^(?:n\/a|na|none|no response|not applicable|todo|tbd|please describe\b.*|please explain\b.*|describe the\b.*|add context\b.*|enter details\b.*|_+|-+|\.+)$/i;
 const SENTENCE_BOUNDARY_RE = /[.!?]["'”’)]*\s+(?=[A-Z0-9`"'([{])/g;
@@ -46,6 +55,8 @@ const TECHNICAL_IDENTIFIER_END_RE =
   /\b(?:v?\d+(?:\.\d+)+|[\w$]+(?:\.[\w$]+)+)$/;
 const QUALIFICATION_CONTINUATION_RE =
   /^(?:although|but|except|however|instead|only|unless|whereas|which|while)\b/i;
+const RATIONALE_CONTEXT_RE =
+  /\b(?:why|because|so that|in order to|reason|rationale|motivation|to avoid|to prevent|context|problem)\b|,\s*so\b/i;
 
 export type ExtractedSections = {
   /** Extracted text snippets from target sections. */
@@ -127,9 +138,33 @@ function extractInlineTargetLabel(line: string): ExtractedSection | undefined {
 
 function extractInlineTargetLabels(body: string): ExtractedSection[] {
   const sections: ExtractedSection[] = [];
-  for (const line of body.split('\n')) {
+  const lines = body.split('\n');
+  for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
+    const line = lines[lineIndex] ?? '';
     const section = extractInlineTargetLabel(line);
-    if (section) sections.push(section);
+    if (!section) continue;
+
+    const textLines = [section.text];
+    if (RATIONALE_CONTEXT_SECTION_NAMES.has(section.name)) {
+      for (
+        let contentIndex = lineIndex + 1;
+        contentIndex < lines.length;
+        contentIndex += 1
+      ) {
+        const contentLine = lines[contentIndex] ?? '';
+        if (!contentLine.trim()) continue;
+        if (
+          /^\s*(?:[-*+]\s+|\d+[.)]\s+)/.test(contentLine) ||
+          /^\s*\|.*\|\s*$/.test(contentLine)
+        ) {
+          textLines.push(contentLine);
+          lineIndex = contentIndex;
+          continue;
+        }
+        break;
+      }
+    }
+    sections.push({ ...section, text: textLines.join('\n') });
   }
   return sections;
 }
@@ -353,14 +388,16 @@ export function buildWhyCandidateSnippets(
       ? sections.map((section) => ({
           text: section.text,
           stopAtTemplateLabel: true,
+          sectionName: section.name,
         }))
       : allowBodyFallback
-        ? [{ text: body, stopAtTemplateLabel: false }]
+        ? [{ text: body, stopAtTemplateLabel: false, sectionName: undefined }]
         : [];
   const snippets: string[] = [];
 
   for (const source of sources) {
     const cleanedLines: string[] = [];
+    let evidenceContext: string | undefined;
     for (const rawLine of source.text.split('\n')) {
       const line = cleanCandidateLine(rawLine);
       if (!line) continue;
@@ -369,7 +406,34 @@ export function buildWhyCandidateSnippets(
         continue;
       }
       if (/^https?:\/\//i.test(line) || isPlaceholderLine(line)) continue;
+      const isStructuredRow =
+        /^\s*(?:[-*+]\s+|\d+[.)]\s+)/.test(rawLine) ||
+        /^\s*\|.*\|\s*$/.test(rawLine);
+      if (isStructuredRow && evidenceContext) {
+        const contextualCandidate = `${evidenceContext} ${line}`;
+        // WHY: Measurement and other structured rows often explain a nearby
+        // problem statement. Keep that relationship only when the complete
+        // source wording fits the existing candidate budget and Markdown stays balanced.
+        cleanedLines.push(
+          contextualCandidate.length <= MAX_WHY_CANDIDATE_LINE_LENGTH &&
+            hasSafeInlineMarkdown(contextualCandidate)
+            ? contextualCandidate
+            : line,
+        );
+        continue;
+      }
       cleanedLines.push(line);
+      // WHY: Inline-label parsing can leave the label's closing emphasis at
+      // the start of its extracted text. Drop that unmatched delimiter before
+      // joining adjacent evidence so candidates remain valid Markdown.
+      const contextLine = line.replace(/^(?:\*\*|__)\s+/, '');
+      evidenceContext =
+        !isStructuredRow &&
+        (RATIONALE_CONTEXT_RE.test(contextLine) ||
+          (source.sectionName !== undefined &&
+            RATIONALE_CONTEXT_SECTION_NAMES.has(source.sectionName)))
+          ? contextLine
+          : undefined;
     }
     for (const line of cleanedLines) {
       for (const sentence of splitLongCandidateLine(line)) {
@@ -382,6 +446,7 @@ export function buildWhyCandidateSnippets(
         if (compactLine.length < MIN_WHY_CANDIDATE_LINE_LENGTH) continue;
         // WHY: Never present a clipped line as complete evidence.
         if (compactLine.length > MAX_WHY_CANDIDATE_LINE_LENGTH) continue;
+        if (!hasSafeInlineMarkdown(compactLine)) continue;
         snippets.push(compactLine);
         if (snippets.join('\n').length >= maxCharsPerPr) {
           return boundSnippets(snippets, maxCharsPerPr);
