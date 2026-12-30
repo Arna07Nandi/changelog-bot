@@ -30,7 +30,9 @@ const COMPARE_RANGE_REF_COUNT = 2;
 const PR_URL_RE = /https?:\/\/\S+\/pull\/(\d+)/;
 const PR_REF_RE = /\(#?(\d+)\)|#(\d+)/;
 const AUTHOR_SUFFIX_RE = /\s+by\s+@([A-Za-z0-9_-]+(?:\[bot\])?)\s*$/i;
-const TRAILING_BY_IN_RE = /\s*(by|in)\s*$/i;
+const AUTHOR_SUFFIX_WITH_TRAILING_CONNECTORS_RE =
+  /(\s+by\s+@[A-Za-z0-9_-]+(?:\[bot\])?)(?:\s+(?:by|in))+\s*$/i;
+const TRAILING_PR_REFERENCE_CONNECTOR_RE = /\s+in\s*$/i;
 const TYPOGRAPHIC_APOSTROPHE_RE = /[’`´]/g;
 const HTML_COMMENT_LINE_RE = /^\s*<!--.*-->\s*$/;
 const COLLAPSE_WHITESPACE_RE = /\s+/g;
@@ -44,12 +46,13 @@ function stripBulletPrefix(input: string): string {
   return input.replace(BULLET_PREFIX_RE, '').trim();
 }
 
-function stripTrailingByIn(input: string): string {
-  let trimmed = input.trim();
-  while (TRAILING_BY_IN_RE.test(trimmed)) {
-    trimmed = trimmed.replace(TRAILING_BY_IN_RE, '').trim();
-  }
-  return trimmed;
+function stripTrailingAttributionConnectors(input: string): string {
+  // WHY: PR extraction can leave `in` behind, while malformed duplicate
+  // connectors can follow an author suffix. Preserve title words like `login`.
+  const trimmed = input.trim();
+  return trimmed
+    .replace(AUTHOR_SUFFIX_WITH_TRAILING_CONNECTORS_RE, '$1')
+    .replace(TRAILING_PR_REFERENCE_CONNECTOR_RE, '');
 }
 
 function extractAuthor(text: string): { author?: string; text: string } {
@@ -125,9 +128,14 @@ function parseReleaseLine(
   const { pr, url, text: extractedText } = extractPr(text, repo);
   // WHY: Removing a trailing PR link/reference leaves its `in` connector behind
   // when GitHub places author attribution before the link.
-  const textWithoutPr = pr ? stripTrailingByIn(extractedText) : extractedText;
+  const textWithoutPr = pr
+    ? stripTrailingAttributionConnectors(extractedText)
+    : extractedText;
   const { author, text: authorStripped } = extractAuthor(textWithoutPr);
-  const rawTitle = stripTrailingByIn(authorStripped);
+  const rawTitle =
+    pr && author
+      ? stripTrailingAttributionConnectors(authorStripped)
+      : authorStripped;
   const title = stripConventionalPrefix(rawTitle);
   if (!title) return undefined;
   return { title, rawTitle, author, pr, url };

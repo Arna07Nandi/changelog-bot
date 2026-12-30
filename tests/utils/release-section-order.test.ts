@@ -49,6 +49,44 @@ function expected(...blocks: string[][]): string {
 }
 
 describe('authored release-note sections around the categories', () => {
+  test('renders authors ending in connector words and preserves title endings', () => {
+    const body = [
+      "## What's Changed",
+      '- feat: add robin entry by @robin in #201',
+      '- feat: add robin URL entry by @robin in https://github.com/acme/tool/pull/207',
+      '- feat: add martin entry by @martin in https://github.com/acme/tool/pull/202',
+      '- feat: add martin reference entry by @martin in #208',
+      '- feat: add ruby entry by @ruby in #203',
+      '- feat: add ruby URL entry by @ruby in https://github.com/acme/tool/pull/209',
+      '- feat: keep sign in',
+      '- feat: keep stand by',
+      '- feat: keep login #210',
+      '- feat: keep standby #211',
+      '- feat: mention @alice in the guide #206',
+    ].join('\n');
+
+    expect(render(body)).toBe(
+      [
+        '## [v1.2.0] - 2026-12-04',
+        '',
+        '### Added',
+        '',
+        '- add robin entry by @robin in [#201](https://github.com/acme/tool/pull/201)',
+        '- add robin URL entry by @robin in [#207](https://github.com/acme/tool/pull/207)',
+        '- add martin entry by @martin in [#202](https://github.com/acme/tool/pull/202)',
+        '- add martin reference entry by @martin in [#208](https://github.com/acme/tool/pull/208)',
+        '- add ruby entry by @ruby in [#203](https://github.com/acme/tool/pull/203)',
+        '- add ruby URL entry by @ruby in [#209](https://github.com/acme/tool/pull/209)',
+        '- keep sign in',
+        '- keep stand by',
+        '- keep login in [#210](https://github.com/acme/tool/pull/210)',
+        '- keep standby in [#211](https://github.com/acme/tool/pull/211)',
+        '- mention @alice in the guide in [#206](https://github.com/acme/tool/pull/206)',
+        '',
+      ].join('\n'),
+    );
+  });
+
   test('renders pinned scoped dependency entries without changing package names or duplicating authors', () => {
     const body = [
       "## What's Changed",
