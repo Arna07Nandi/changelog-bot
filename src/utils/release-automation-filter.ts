@@ -115,7 +115,11 @@ function hasReleaseOnlyEvidence(
   const associatedCommits = evidence.commits.filter((commit) =>
     evidence.pullRequestsBySha[commit.sha]?.some(
       (pullRequest) => pullRequest.number === pullRequestNumber,
-    ),
+    ) ||
+    // WHY: Release notes already provide a trusted PR number, author, and
+    // release-shaped title. Match the exact local commit subject as a fallback
+    // when GitHub's commit-to-PR mapping is rate-limited.
+    hasMatchingReleaseSubject(commit, candidate, pullRequestNumber),
   );
   const contentCommits = associatedCommits.filter((commit) => {
     const changedFiles = evidence.changedFilesBySha?.[commit.sha];
