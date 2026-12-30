@@ -8,6 +8,7 @@ import type {
   WhyExtractionOutput,
   WhyNote,
 } from '@/types/why.js';
+import { applyWhyNotesToSection } from '@/utils/why-targets.js';
 
 function input(prNumber: number): WhyExtractionItem {
   return {
@@ -41,7 +42,36 @@ function note(prNumber: number, why: string): WhyNote {
 
 describe('WHY Markdown safety', () => {
   test.each([
+    '***Important*** rationale.',
+    '**Check (*important* details) first.**',
+    'See (***important** details*) for context.',
+    '___Important___ rationale.',
+    '**This is *important*** for users.',
+    '__This is _important___ for users.',
+    '*This is **important*** for users.',
+    '_This is __important___ for users.',
+    '***Important* rationale** for users.',
+    '___Important__ rationale_ for users.',
+  ])('preserves %s in the changelog and PR preview', (why) => {
+    const item = { ...input(636), sectionTitle: 'Fixed' };
+    const { notes } = acceptWhyNotes(output(636, why), [item], 'medium');
+    expect(notes[0]?.why).toBe(why);
+
+    const section = applyWhyNotesToSection(
+      '### Fixed\n\n- Update border styling (#636)',
+      new Map([[636, notes[0]]]),
+      'Why',
+      { owner: 'octo', repo: 'repo' },
+    );
+    expect(section).toContain(`  - Why: ${why}`);
+    expect(appendWhyPreview('Release notes', notes, 'Why')).toContain(
+      `- #636: Why: ${why}`,
+    );
+  });
+
+  test.each([
     'Keep snake_case identifiers.',
+    'Keep foo__bar and foo___bar identifiers.',
     'Compute a * b exactly.',
     'Match `[` literally.',
     'Match ``[`foo`` literally.',
@@ -57,6 +87,12 @@ describe('WHY Markdown safety', () => {
     'Missing ``close`',
     'Wrong `width``',
     'Open [label',
+    '***Important** rationale.',
+    '___Important_ rationale.',
+    '**This is *important** for users.',
+    'This is **important*** for users.',
+    '** missing opening boundary**',
+    '___missing closing boundary ___',
     '[link](open',
     '[escaped\\]',
   ])('rejects %s', (why) => {

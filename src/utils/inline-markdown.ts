@@ -16,6 +16,15 @@ function findCodeSpanEnd(text: string, start: number): number {
   return -1;
 }
 
+// In "(*word*)", punctuation outside the span must not make the first
+// marker close an enclosing span. Apply the same test in reverse for closers.
+function canFlankEmphasis(inside: string, outside: string): boolean {
+  return (
+    !/\s/.test(inside) &&
+    (!/[\p{P}\p{S}]/u.test(inside) || /[\s\p{P}\p{S}]/u.test(outside))
+  );
+}
+
 /**
  * Check that inline code, links, and emphasis delimiters are balanced.
  * @param text Markdown text to inspect.
@@ -56,36 +65,40 @@ export function hasSafeInlineMarkdown(text: string): boolean {
       }
     }
 
-    const pair = text.slice(index, index + 2);
-    if (pair === '**' || pair === '__') {
-      if (delimiters.at(-1) === pair) delimiters.pop();
-      else delimiters.push(pair);
-      index += pair.length;
-      continue;
-    }
-
-    if (char === '*' || char === '_') {
-      const previous = text[index - 1] ?? ' ';
-      const next = text[index + 1] ?? ' ';
-      const canOpen = !/\s/.test(next);
-      const canClose = !/\s/.test(previous);
-
-      if (
-        char === '_' &&
-        /[\p{L}\p{N}]/u.test(previous) &&
-        /[\p{L}\p{N}]/u.test(next)
-      ) {
-        index++;
-        continue;
-      }
-
-      if (canClose && delimiters.at(-1) === char) delimiters.pop();
-      else if (canOpen) delimiters.push(char);
+    if (char !== '*' && char !== '_') {
       index++;
       continue;
     }
 
-    index++;
+    const start = index;
+    while (text[index] === char) index++;
+    const previous = text[start - 1] ?? ' ';
+    const next = text[index] ?? ' ';
+    if (
+      char === '_' &&
+      /[\p{L}\p{N}]/u.test(previous) &&
+      /[\p{L}\p{N}]/u.test(next)
+    ) {
+      continue;
+    }
+
+    // A shared run can close nested spans in either order. Match individual
+    // markers, but decide whether they can open or close at the run boundaries.
+    const canOpen = canFlankEmphasis(next, previous);
+    const canClose = canFlankEmphasis(previous, next);
+    const width = index - start;
+    let remaining = width;
+    while (canClose && remaining > 0 && delimiters.at(-1) === char) {
+      delimiters.pop();
+      remaining--;
+    }
+    if (remaining === 0) continue;
+    if (!canOpen) {
+      // Keep literal single markers such as the multiplication sign in a * b.
+      if (width > 1) return false;
+      continue;
+    }
+    for (let count = 0; count < remaining; count++) delimiters.push(char);
   }
 
   return !delimiters.length && labelDepth === 0 && destinationDepth === 0;

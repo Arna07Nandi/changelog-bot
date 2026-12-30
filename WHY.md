@@ -4,6 +4,8 @@ WHY notes add a short user-facing reason to eligible changelog entries. They are
 
 WHY is best-effort enrichment. The model is asked to use explicit, relevant evidence and omit unclear reasons. Local trust, confidence, and length checks reject some candidates, but they cannot prove that a paraphrase is supported. Incorrect or overgeneralized notes remain possible, so review them before publishing. When evidence is missing, ambiguous, unrelated, or rejected by validation, the note is omitted.
 
+The inline Markdown check accepts balanced emphasis, including `***Important***` and `**This is *important***`. It checks delimiters in nesting order and leaves underscores inside identifiers alone. It can omit valid notes that use unmatched markers as literal text. Escape literal markers or wrap them in inline code.
+
 WHY is only considered for `Added`, `Changed`, `Fixed`, and `Breaking` entries. Bot-authored and dependency-update PRs are filtered heuristically. `--no-ai` skips WHY extraction. Provider errors omit WHY by default; `--fail-on-llm-error` makes them fail the run.
 
 The default `llm` engine uses the selected provider. `--why-engine jev` is experimental and requires `TYPESAFE_API_KEY`; its integration and confidence thresholds may change. It is not a general-purpose provider option.
