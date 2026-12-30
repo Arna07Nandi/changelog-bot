@@ -16,7 +16,7 @@ export const metadata: Metadata = {
     'Configure optional AI providers and opt-in WHY extraction in changelog-bot.',
 };
 
-const releaseName = '1.2.0';
+const releaseName = 'Unreleased';
 
 const providers = [
   {
@@ -49,11 +49,13 @@ const providers = [
   },
 ].map((provider) => ({
   ...provider,
-  code: [
-    `export ${provider.keyVariable}="<your-api-key>"`,
-    `export ${provider.modelVariable}="${provider.model}"`,
+  credentialCommand: `export ${provider.keyVariable}="paste-your-api-key-here"`,
+  previewCommand: [
     `pnpm dlx @nyaomaru/changelog-bot@${CLI_VERSION} \\`,
-    `  --provider ${provider.identifier} --release-tag HEAD --release-name ${releaseName} --dry-run`,
+    `  --provider ${provider.identifier} \\`,
+    '  --release-tag HEAD \\',
+    `  --release-name ${releaseName} \\`,
+    '  --dry-run',
   ].join('\n'),
 }));
 
@@ -78,13 +80,15 @@ const whyActionExample = [
   '    OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}',
 ].join('\n');
 
+const jevCredentialCommand =
+  'export TYPESAFE_API_KEY="paste-your-typesafe-api-key-here"';
+
 const jevExample = [
-  'export OPENAI_API_KEY="<your-openai-api-key>"',
-  'export TYPESAFE_API_KEY="<your-typesafe-api-key>"',
   `pnpm dlx @nyaomaru/changelog-bot@${CLI_VERSION} \\`,
-  '  --provider openai \\',
   '  --why --why-engine jev \\',
-  '  --release-tag HEAD --release-name 1.2.0 --dry-run',
+  '  --release-tag HEAD \\',
+  `  --release-name ${releaseName} \\`,
+  '  --dry-run',
 ].join('\n');
 
 const actionWorkflow = [
@@ -121,7 +125,8 @@ function ProviderCard({
   keyVariable,
   modelVariable,
   model,
-  code,
+  credentialCommand,
+  previewCommand,
 }: (typeof providers)[number]) {
   return (
     <Card className='ai-provider-card'>
@@ -130,29 +135,27 @@ function ProviderCard({
       </CardHeader>
       <CardContent className='ai-provider-content'>
         <p>
-          Provider <code>{identifier}</code> · key <code>{keyVariable}</code>
+          Provider <code>{identifier}</code>. Set the required{' '}
+          <code>{keyVariable}</code> key before using AI enrichment.
         </p>
         <p>
-          Model setting <code>{modelVariable}</code>; {DOCUMENTATION_VERSION}{' '}
-          default is <code>{model}</code>.
+          Optional model override: <code>{modelVariable}</code>. The{' '}
+          {DOCUMENTATION_VERSION} default is <code>{model}</code>.
         </p>
-        <Card className='ai-provider-script-card'>
-          <CardContent className='p-0'>
-            <div className='code-tabs-frame ai-code-frame flex w-full overflow-hidden text-sm'>
-              <CodeBlock
-                code={code}
-                language='bash'
-                className='ai-code-block flex-1'
-              />
-              <div className='code-tabs-actions flex w-16 shrink-0 items-start justify-end p-2'>
-                <CopyButton
-                  text={code}
-                  aria-label={`Copy ${name} configuration`}
-                />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+        <div className='ai-provider-examples'>
+          <CodeExample
+            title='Set provider key'
+            code={credentialCommand}
+            language='bash'
+            ariaLabel={`Copy ${name} API key setup`}
+          />
+          <CodeExample
+            title='Run AI preview'
+            code={previewCommand}
+            language='bash'
+            ariaLabel={`Copy ${name} preview command`}
+          />
+        </div>
       </CardContent>
     </Card>
   );
@@ -230,9 +233,9 @@ export default function AiPage() {
           <h2 id='providers-title'>Supported AI providers</h2>
         </div>
         <p className='section-description'>
-          Set the matching API key and choose a provider with{' '}
-          <code>--provider</code>. Each example previews locally without writing
-          a file or opening a PR. Replace the placeholder key before running it.
+          Set the required provider key in its own step, then copy and run the
+          separate preview command. Model overrides are optional; the{' '}
+          {DOCUMENTATION_VERSION} defaults are shown in each card.
         </p>
         <div className='ai-provider-grid'>
           {providers.map((provider) => (
@@ -335,16 +338,24 @@ export default function AiPage() {
           </Card>
         </div>
         <p className='ai-note'>
-          Example: OpenAI handles changelog generation while Jev selects WHY
-          evidence. Both credentials are needed when you want both services to
-          run.
+          Jev needs <code>TYPESAFE_API_KEY</code>. A provider key is optional
+          for changelog enrichment; set one when you want that service to run
+          alongside Jev.
         </p>
-        <CodeExample
-          title='CLI · Jev WHY engine'
-          code={jevExample}
-          language='bash'
-          ariaLabel='Copy Jev WHY example'
-        />
+        <div className='ai-example-grid'>
+          <CodeExample
+            title='Set Jev API key'
+            code={jevCredentialCommand}
+            language='bash'
+            ariaLabel='Copy Jev API key setup'
+          />
+          <CodeExample
+            title='Preview with Jev'
+            code={jevExample}
+            language='bash'
+            ariaLabel='Copy Jev preview command'
+          />
+        </div>
       </section>
 
       <section className='ai-section' aria-labelledby='action-title'>

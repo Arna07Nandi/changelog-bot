@@ -5,8 +5,7 @@ import { ACTION_VERSION, CLI_VERSION } from '@/lib/versions';
 
 const cliExample = `pnpm dlx @nyaomaru/changelog-bot@${CLI_VERSION} \\
   --release-tag HEAD \\
-  --release-name 0.14.2-preview \\
-  --no-ai \\
+  --release-name Unreleased \\
   --dry-run`;
 
 const actionExample = `name: Preview changelog
@@ -24,9 +23,8 @@ jobs:
       - uses: necoz-oss/changelog-bot@v${ACTION_VERSION}
         with:
           release-tag: HEAD
-          release-name: 0.14.2-preview
+          release-name: Unreleased
           npm-version: ${CLI_VERSION}
-          no-ai: 'true'
           dry-run: 'true'`;
 
 const releaseExample = `## [v0.14.1](https://github.com/necoz-oss/changelog-bot/compare/v0.14.0...v0.14.1)
@@ -66,8 +64,8 @@ export default function HomePage() {
           <h2 id='quick-start-title'>Quick Start</h2>
         </div>
         <p className='section-description'>
-          Preview a changelog with the current published release. This runs
-          without AI and does not write to your repository.
+          Preview your current checkout without editing files or creating a pull
+          request.
         </p>
         <CodeTabs
           items={[

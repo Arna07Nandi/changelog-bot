@@ -15,8 +15,7 @@ export const metadata: Metadata = {
 const previewCommand = [
   `pnpm dlx @nyaomaru/changelog-bot@${CLI_VERSION} \\`,
   '  --release-tag HEAD \\',
-  '  --release-name 1.2.0 \\',
-  '  --no-ai \\',
+  '  --release-name Unreleased \\',
   '  --dry-run',
 ].join('\n');
 
@@ -28,7 +27,7 @@ const destinationCommands = [
     code: [
       `pnpm dlx @nyaomaru/changelog-bot@${CLI_VERSION} \\`,
       '  --release-tag HEAD \\',
-      '  --release-name 1.2.0',
+      '  --release-name Unreleased',
     ].join('\n'),
   },
   {
@@ -37,7 +36,7 @@ const destinationCommands = [
     code: [
       `pnpm dlx @nyaomaru/changelog-bot@${CLI_VERSION} \\`,
       '  --release-tag HEAD \\',
-      '  --release-name 1.2.0 \\',
+      '  --release-name Unreleased \\',
       '  --output file',
     ].join('\n'),
   },
@@ -48,7 +47,7 @@ const destinationCommands = [
     code: [
       `pnpm dlx @nyaomaru/changelog-bot@${CLI_VERSION} \\`,
       '  --release-tag HEAD \\',
-      '  --release-name 1.2.0 \\',
+      '  --release-name Unreleased \\',
       '  --output stdout',
     ].join('\n'),
   },
@@ -57,7 +56,7 @@ const destinationCommands = [
 const checkCommand = [
   `pnpm dlx @nyaomaru/changelog-bot@${CLI_VERSION} \\`,
   '  --release-tag HEAD \\',
-  '  --release-name 1.2.0 \\',
+  '  --release-name Unreleased \\',
   '  --check',
 ].join('\n');
 

@@ -19,7 +19,7 @@ const cliExamples = [
     language: 'bash',
     code: [
       `pnpm add --save-dev @nyaomaru/changelog-bot@${CLI_VERSION}`,
-      'pnpm exec changelog-bot --release-tag HEAD --release-name 0.14.2-preview --no-ai --dry-run',
+      'pnpm exec changelog-bot --release-tag HEAD --release-name Unreleased --dry-run',
     ].join('\n'),
     copy: { ariaLabel: 'Copy pnpm CLI example' },
   },
@@ -29,7 +29,7 @@ const cliExamples = [
     language: 'bash',
     code: [
       `npm install --save-dev @nyaomaru/changelog-bot@${CLI_VERSION}`,
-      'npm exec -- changelog-bot --release-tag HEAD --release-name 0.14.2-preview --no-ai --dry-run',
+      'npm exec -- changelog-bot --release-tag HEAD --release-name Unreleased --dry-run',
     ].join('\n'),
     copy: { ariaLabel: 'Copy npm CLI example' },
   },
@@ -39,7 +39,7 @@ const cliExamples = [
     language: 'bash',
     code: [
       `bun add --dev @nyaomaru/changelog-bot@${CLI_VERSION}`,
-      'bun run changelog-bot --release-tag HEAD --release-name 0.14.2-preview --no-ai --dry-run',
+      'bun run changelog-bot --release-tag HEAD --release-name Unreleased --dry-run',
     ].join('\n'),
     copy: { ariaLabel: 'Copy bun CLI example' },
   },
@@ -49,7 +49,7 @@ const cliExamples = [
     language: 'bash',
     code: [
       `yarn add --dev @nyaomaru/changelog-bot@${CLI_VERSION}`,
-      'yarn run changelog-bot --release-tag HEAD --release-name 0.14.2-preview --no-ai --dry-run',
+      'yarn run changelog-bot --release-tag HEAD --release-name Unreleased --dry-run',
     ].join('\n'),
     copy: { ariaLabel: 'Copy yarn CLI example' },
   },
@@ -190,10 +190,9 @@ export default function SetupPage() {
           ariaLabel='CLI install and dry-run commands by package manager'
         />
         <p className='setup-note'>
-          This no-AI dry run prints the proposed changelog to the terminal. It
-          does not write <code>CHANGELOG.md</code> or open a pull request.
-          Replace the preview release name and <code>HEAD</code> with the
-          release values you want to inspect.
+          This preview prints the proposed changelog to the terminal. It does
+          not write <code>CHANGELOG.md</code> or open a pull request. Add{' '}
+          <code>--no-ai</code> when you want to skip provider calls.
         </p>
       </section>
 
