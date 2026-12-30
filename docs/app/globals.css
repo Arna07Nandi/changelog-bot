@@ -979,6 +979,9 @@ h2 {
 .docs-page-link-title {
   position: relative;
   display: inline-block;
+  align-self: flex-start;
+  width: fit-content;
+  max-width: 100%;
   color: var(--accent);
   font-size: 15px;
   line-height: 1.4;
