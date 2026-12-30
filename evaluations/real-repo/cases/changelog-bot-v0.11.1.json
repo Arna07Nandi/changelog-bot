@@ -45,13 +45,12 @@
   "expectations": {
     "versionLabel": "v0.11.1",
     "requiredSourceLinks": [
-      { "pr": 292, "audiences": ["all"] },
-      { "pr": 293, "audiences": ["all"] },
-      { "pr": 294, "audiences": ["all"] }
+      { "pr": 293, "audiences": ["all"] }
     ],
     "audience": {
       "all": {
-        "mustInclude": ["pr-292", "pr-293", "pr-294"]
+        "mustInclude": ["pr-293"],
+        "mustExclude": ["pr-292", "pr-294"]
       },
       "user": {
         "mustExclude": ["pr-292", "pr-293", "pr-294"],
