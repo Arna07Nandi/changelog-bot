@@ -78,6 +78,24 @@ describe('loadCliConfigFile', () => {
     }
   });
 
+  test('accepts includeReleaseAutomation in the config file', () => {
+    const cwd = mkdtempSync(join(tmpdir(), 'changelog-bot-'));
+
+    try {
+      writeFileSync(
+        join(cwd, 'changelog-bot.config.json'),
+        JSON.stringify({ includeReleaseAutomation: true }),
+        'utf8',
+      );
+
+      expect(loadCliConfigFile(undefined, cwd)).toEqual({
+        includeReleaseAutomation: true,
+      });
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
+  });
+
   test('rejects an invalid audience value', () => {
     const cwd = mkdtempSync(join(tmpdir(), 'changelog-bot-'));
 

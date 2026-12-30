@@ -64,7 +64,7 @@ describe('release-items identity and helpers', () => {
   });
 });
 
-describe('buildReleaseItemsFromPullRequests with sub-changes', () => {
+describe('buildReleaseItemsFromPullRequests', () => {
   test('uses the first associated pull request with a non-empty title', () => {
     const items = buildReleaseItemsFromPullRequests(
       [{ sha: 'c1', subject: 'feat: add a feature' }],
@@ -86,7 +86,7 @@ describe('buildReleaseItemsFromPullRequests with sub-changes', () => {
     });
   });
 
-  test('creates individual sub-changes when a PR contains multiple distinct user-facing commits', () => {
+  test('keeps the parent PR intact until the caller can apply PR-level policies', () => {
     const excludedChanges: ExcludedReleaseChange[] = [];
     const items = buildReleaseItemsFromPullRequests(
       [
@@ -114,31 +114,12 @@ describe('buildReleaseItemsFromPullRequests with sub-changes', () => {
       excludedChanges,
     );
 
-    expect(items).toHaveLength(2);
+    expect(items).toHaveLength(1);
     expect(items[0]).toEqual({
-      id: 'pr:42:c1',
-      origin: {
-        kind: 'pull-request-subchange',
-        number: 42,
-        subIndex: 1,
-        commitSha: 'c1',
-      },
-      title: 'add user authentication',
-      rawTitle: 'feat: add user authentication',
-      author: 'alice',
-      pr: 42,
-      url: 'https://github.com/acme/tool/pull/42',
-    });
-    expect(items[1]).toEqual({
-      id: 'pr:42:c2',
-      origin: {
-        kind: 'pull-request-subchange',
-        number: 42,
-        subIndex: 2,
-        commitSha: 'c2',
-      },
-      title: 'resolve race condition in token refresh',
-      rawTitle: 'fix: resolve race condition in token refresh',
+      id: 'pr:42',
+      origin: { kind: 'pull-request', number: 42 },
+      title: 'auth and session handling',
+      rawTitle: 'feat: auth and session handling',
       author: 'alice',
       pr: 42,
       url: 'https://github.com/acme/tool/pull/42',

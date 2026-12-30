@@ -43,6 +43,7 @@ import type {
 import type { CategoryAssignments } from '@/types/changelog.js';
 import { validateReleaseResult } from '@/utils/release-validation.js';
 import { filterReleaseDraftByAudience } from '@/utils/audience-filter.js';
+import { excludeReleaseAutomationChanges } from '@/utils/release-automation-filter.js';
 
 const isIncompleteClassificationError = isInstanceOf(
   IncompleteClassificationError,
@@ -141,7 +142,13 @@ export async function buildOutputFromReleaseNotes(
     usedPullRequestMetadata = releaseChanges.length > 0;
   }
   const hasAdditionalSections = Boolean(parsedRelease.sections?.length);
-  if (!releaseChanges.length && !hasAdditionalSections) return null;
+  if (
+    !releaseChanges.length &&
+    !hasAdditionalSections &&
+    parsedRelease.items.length === 0
+  ) {
+    return null;
+  }
 
   fallbackReasons.push(
     usedPullRequestMetadata
@@ -162,6 +169,30 @@ export async function buildOutputFromReleaseNotes(
     releaseChanges,
     excludedChanges,
   );
+  // WHY: Resolve title-only PR identities and author metadata first, then make
+  // the deterministic policy decision while each automation entry is still a
+  // parent PR and before expansion, classification, or WHY extraction.
+  if (!params.includeReleaseAutomation) {
+    releaseChanges = excludeReleaseAutomationChanges(
+      releaseChanges,
+      sourceChanges,
+      excludedChanges,
+      {
+        commits: params.commitList,
+        pullRequestsBySha: params.pullRequestsBySha ?? {},
+        changedFilesBySha: params.changedFilesBySha,
+      },
+    );
+    for (const exclusion of excludedChanges) {
+      if (
+        exclusion.reason === 'release-automation' &&
+        exclusion.detail &&
+        !fallbackReasons.includes(exclusion.detail)
+      ) {
+        fallbackReasons.push(exclusion.detail);
+      }
+    }
+  }
   // WHY: Sub-changes must be expanded after resolving PR numbers via titleToPr
   // and deduping at the PR level, so that any separate release-note items mapped
   // to the same PR are deduplicated first rather than lingering alongside sub-changes.

@@ -66,7 +66,11 @@ export type ParsedRelease = {
 };
 
 /** Reason explaining why a source change was omitted from the final release. */
-export type ExclusionReason = 'collapsed-into-pr' | 'filtered' | 'duplicate';
+export type ExclusionReason =
+  | 'collapsed-into-pr'
+  | 'filtered'
+  | 'duplicate'
+  | 'release-automation';
 
 /** Record of an omitted source change with its rationale. */
 export type ExcludedReleaseChange = {

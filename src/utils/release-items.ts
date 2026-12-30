@@ -330,57 +330,20 @@ export function buildReleaseItemsFromPullRequests(
         prEntry.pullRequest.title,
         prEntry.commits,
       );
-      const subChanges = detectPrSubChangesFromCommits(
-        pullRequest.number,
-        prEntry.pullRequest.title ?? '',
-        prEntry.commits,
-      );
-
-      if (
-        canSafelyExpandPrSubChanges(
-          prEntry.pullRequest.title,
-          prEntry.commits,
-          subChanges,
-        ) &&
-        subChanges
-      ) {
-        for (const sub of subChanges) {
-          const origin: ReleaseChangeOrigin = {
-            kind: 'pull-request-subchange',
-            number: pullRequest.number,
-            subIndex: sub.subIndex,
-            commitSha: sub.commitSha,
-          };
-          const subCommit = prEntry.commits.find(
-            (candidate) => candidate.sha === sub.commitSha,
-          );
-          items.push({
-            id: buildReleaseChangeId(origin),
-            origin,
-            title: sub.title,
-            rawTitle: sub.rawTitle,
-            author: pullRequest.author,
-            pr: pullRequest.number,
-            url: pullRequest.url,
-            ...(subCommit?.breaking ? { breaking: true } : {}),
-          });
-        }
-      } else {
-        const origin: ReleaseChangeOrigin = {
-          kind: 'pull-request',
-          number: pullRequest.number,
-        };
-        items.push({
-          id: buildReleaseChangeId(origin),
-          origin,
-          title: stripConventionalPrefix(pullRequest.title),
-          rawTitle: pullRequest.title,
-          author: pullRequest.author,
-          pr: pullRequest.number,
-          url: pullRequest.url,
-          ...(isPrBreaking ? { breaking: true } : {}),
-        });
-      }
+      const origin: ReleaseChangeOrigin = {
+        kind: 'pull-request',
+        number: pullRequest.number,
+      };
+      items.push({
+        id: buildReleaseChangeId(origin),
+        origin,
+        title: stripConventionalPrefix(pullRequest.title),
+        rawTitle: pullRequest.title,
+        author: pullRequest.author,
+        pr: pullRequest.number,
+        url: pullRequest.url,
+        ...(isPrBreaking ? { breaking: true } : {}),
+      });
     }
 
     // WHY: Every source commit replaced by a PR-level item or sub-change must be recorded
