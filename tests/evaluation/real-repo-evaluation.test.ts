@@ -11,6 +11,7 @@ import {
 } from '@/evaluation/real-repo-corpus.js';
 import {
   categoryFamilyMatches,
+  extractChangelogMarkdown,
   findMatchingEntries,
   parseChangelogRelease,
   parseDryRunStdout,
@@ -1126,6 +1127,7 @@ describe('compareDeterminismRuns', () => {
     );
 
     expect(diagnostics).toEqual({
+      diagnosticsParseStatus: 'parsed',
       fallbackReasons: ['authorization=[REDACTED]', 'fallback okay'],
       metadata: {
         totalLookups: 3,
@@ -1139,7 +1141,71 @@ describe('compareDeterminismRuns', () => {
     expect(JSON.stringify(diagnostics)).not.toContain('never persist');
   });
 
-  test('diff preserves line-ending differences without normalization', () => {
+  test('parses JSON reports with both release and no-changes CLI output formats', () => {
+    const report = JSON.stringify({ outcome: { kind: 'no-changes' } });
+    const noChangesOutput = `==== DRY RUN (no PR) ====\n${report}\n`;
+    const releaseOutput = `==== DRY RUN (no PR) ====\n${report}\n\n# Changelog\n`;
+
+    expect(parseDryRunJsonDiagnostics(noChangesOutput)).toEqual({
+      status: 'parsed',
+      report: { outcome: { kind: 'no-changes' } },
+    });
+    expect(parseDryRunJsonDiagnostics(releaseOutput)).toEqual({
+      status: 'parsed',
+      report: { outcome: { kind: 'no-changes' } },
+    });
+  });
+
+  test('marks malformed or missing JSON diagnostics instead of hiding them', () => {
+    const malformed = sanitizeRunDiagnostics(
+      parseDryRunJsonDiagnostics('==== DRY RUN (no PR) ====\n{"metadata":'),
+    );
+    const missing = sanitizeRunDiagnostics(
+      parseDryRunJsonDiagnostics('==== DRY RUN (no PR) ====\nnot-json\n'),
+    );
+
+    expect(malformed).toMatchObject({
+      diagnosticsParseStatus: 'malformed',
+      diagnosticsFallback:
+        'JSON diagnostic report ended before its object closed',
+    });
+    expect(missing).toMatchObject({
+      diagnosticsParseStatus: 'malformed',
+      diagnosticsFallback:
+        'JSON diagnostic report did not follow the dry-run header',
+    });
+  });
+
+  test('determinism artifacts use the same normalized Markdown as the gate', () => {
+    const rawFirst = 'CLI prefix\r\n# Changelog\r\n- same  \r\n';
+    const rawSecond = 'CLI prefix\n# Changelog\n- same\n';
+    const firstMarkdown = extractChangelogMarkdown(rawFirst);
+    const secondMarkdown = extractChangelogMarkdown(rawSecond);
+    const compared = compareDeterminismRuns(
+      new Map([
+        ['all', [firstMarkdown, secondMarkdown]],
+        ['user', ['# Changelog', '# Changelog']],
+      ]),
+      2,
+    );
+
+    expect(firstMarkdown).toBe('# Changelog\n- same');
+    expect(secondMarkdown).toBe(firstMarkdown);
+    expect(compared.matched).toBe(true);
+    expect(
+      createDeterminismFailureArtifacts(
+        'case-a',
+        new Map([
+          ['all', [firstMarkdown, secondMarkdown]],
+          ['user', ['# Changelog', '# Changelog']],
+        ]),
+        new Map(),
+        2,
+      ),
+    ).toEqual([]);
+  });
+
+  test('diff preserves exact differences in the compared Markdown strings', () => {
     expect(createExactTextDiff('line\r\n', 'line\n')).toContain(
       '-"\\r"',
     );
