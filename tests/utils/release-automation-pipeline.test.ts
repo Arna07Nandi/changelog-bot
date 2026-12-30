@@ -371,7 +371,7 @@ describe('release automation filtering through changelog generation', () => {
 
   test('keeps output identical across successful, partial, and rate-limited PR metadata', async () => {
     const outputs: string[] = [];
-    for (const mappedPrNumbers of [[131, 132], [131], []]) {
+    for (const mappedPrNumbers of [[131, 132, 91], [131, 91], []]) {
       const releaseNotes = [
         'Release: 1.3.0 by @github-actions[bot] in #131',
         'Release: 1.4.0 by @github-actions[bot] in #132',
@@ -380,10 +380,12 @@ describe('release automation filtering through changelog generation', () => {
       const commits: CommitLite[] = [
         { sha: 'release-131', subject: 'Release: 1.3.0' },
         { sha: 'release-132', subject: 'Release: 1.4.0' },
+        { sha: 'changelog-91', subject: 'docs(changelog): v1.3.0' },
       ];
+      const prNumbers = [131, 132, 91];
       const pullRequestsBySha = Object.fromEntries(
         commits.flatMap((commit, index) => {
-          const pr = 131 + index;
+          const pr = prNumbers[index];
           return mappedPrNumbers.includes(pr)
             ? [[commit.sha, [{ number: pr, title: `Release: 1.${index + 3}.0` }]]]
             : [];
@@ -397,17 +399,18 @@ describe('release automation filtering through changelog generation', () => {
         changedFilesBySha: {
           'release-131': ['package.json', 'pnpm-lock.yaml'],
           'release-132': ['package.json', 'pnpm-lock.yaml'],
+          'changelog-91': ['CHANGELOG.md'],
         },
       });
 
       const result = await buildChangelogLlmOutput(params);
 
-      expect(result.draft.changes.map(({ pr }) => pr)).toEqual([91]);
+      expect(result.draft.changes).toEqual([]);
       expect(
         result.draft.excludedChanges
           .filter(({ reason }) => reason === 'release-automation')
           .map(({ change }) => change.pr),
-      ).toEqual([131, 132]);
+      ).toEqual([131, 132, 91]);
       outputs.push(result.llm.new_section_markdown);
     }
     expect(outputs[1]).toBe(outputs[0]);
