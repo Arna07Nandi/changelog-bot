@@ -5,6 +5,7 @@ import { buildSectionFromRelease } from '@/utils/release-section.js';
 import { reconcileEditorialOutput } from '@/utils/editorial.js';
 import { validateReleaseResult } from '@/utils/release-validation.js';
 import { filterReleaseDraftByAudience } from '@/utils/audience-filter.js';
+import { removeExcludedReleaseNoteSources } from '@/utils/release-notes.js';
 import {
   DEFAULT_PR_LABELS,
   PR_TITLE_PREFIX,
@@ -107,6 +108,19 @@ export async function buildOutputFromModelOrFallback(
       .map((exclusion) => exclusion.change.pr)
       .filter((pr): pr is number => pr !== undefined),
   );
+  const excludedReleaseNoteSources = draft.excludedChanges
+    .filter(
+      (exclusion) =>
+        exclusion.reason === 'release-automation' ||
+        (exclusion.change.pr !== undefined &&
+          excludedAutomationPrNumbers.has(exclusion.change.pr)),
+    )
+    .map((exclusion) => exclusion.change);
+  const releaseBodyForLLM = removeExcludedReleaseNoteSources(
+    releaseBody,
+    excludedReleaseNoteSources,
+    { owner, repo },
+  );
   const commitsForLLM = excludedAutomationPrNumbers.size
     ? commitList.filter(
         (commit) =>
@@ -140,7 +154,7 @@ export async function buildOutputFromModelOrFallback(
     date,
     releaseTag: releaseRef,
     prevTag: prevRef,
-    releaseBody,
+    releaseBody: releaseBodyForLLM,
     gitLog: logsForLLM,
     mergedPRs: mergedPrsForLLM,
     changelog: existingChangelog,

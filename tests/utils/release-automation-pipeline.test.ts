@@ -1,18 +1,25 @@
-// @ts-nocheck
 import { describe, expect, jest, test } from '@jest/globals';
+import type { fetchPRInfo as FetchPRInfo } from '@/lib/github.js';
+import type { fetchPRDetails as FetchPRDetails } from '@/lib/github.js';
+import type { EditorialOutput } from '@/schema/editorial.js';
+import type { BuildChangelogLlmOutputParams } from '@/types/changelog-output.js';
+import type { CommitLite } from '@/types/commit.js';
+import type { PullRef } from '@/types/github.js';
+import type { LLMInput } from '@/types/llm.js';
+import type { Provider } from '@/types/provider.js';
 
-const fetchPRInfo = jest.fn();
+const fetchPRInfo = jest.fn<FetchPRInfo>();
 await jest.unstable_mockModule('@/lib/github.js', () => ({ fetchPRInfo }));
 
 const { buildChangelogLlmOutput } = await import('@/utils/llm-output.js');
 const { runWhyExtraction } = await import('@/lib/why-extraction.js');
 
 function makeProvider(
-  classifyChanges = jest.fn(async (changes) => ({
+  classifyChanges: Provider['classifyChanges'] = jest.fn(async (changes) => ({
     assignments: Object.fromEntries(changes.map(({ id }) => [id, 'Fixed'])),
     diagnostics: [],
   })),
-) {
+): Provider {
   return {
     name: 'openai',
     modelName: 'mock-model',
@@ -22,7 +29,7 @@ function makeProvider(
       reasoning: false,
       maxOutputTokens: 1000,
     },
-    generate: jest.fn(async () => {
+    generate: jest.fn(async (): Promise<EditorialOutput> => {
       throw new Error('Release-note flow should not call generate');
     }),
     classifyChanges,
@@ -36,7 +43,20 @@ function makeProvider(
   };
 }
 
-function buildParams(overrides = {}) {
+function makeModelProvider(modelInputs: LLMInput[]): Provider {
+  const provider = makeProvider();
+  provider.generate = jest.fn(
+    async (input: LLMInput): Promise<EditorialOutput> => {
+      modelInputs.push(input);
+      return { changes: {} };
+    },
+  );
+  return provider;
+}
+
+function buildParams(
+  overrides: Partial<BuildChangelogLlmOutputParams> = {},
+): BuildChangelogLlmOutputParams {
   return {
     owner: 'necoz-oss',
     repo: 'is-kit',
@@ -65,11 +85,18 @@ function buildParams(overrides = {}) {
   };
 }
 
-function addPrEvidence(params, number, title, commits, filesBySha, author) {
+function addPrEvidence(
+  params: BuildChangelogLlmOutputParams,
+  number: number,
+  title: string,
+  commits: CommitLite[],
+  filesBySha: Record<string, string[]>,
+  author?: string,
+): void {
   params.pullRequestsBySha = Object.fromEntries(
     commits.map((commit) => [
       commit.sha,
-      [{ number, title, ...(author ? { author } : {}) }],
+      [{ number, title, ...(author ? { author } : {}) } satisfies PullRef],
     ]),
   );
   params.changedFilesBySha = filesBySha;
@@ -80,30 +107,195 @@ const pr599Title = 'docs(changelog): 1.18.1';
 const pr674Title = 'Release: 1.18.2';
 
 describe('release automation filtering through changelog generation', () => {
-  test('removes excluded automation commits and PRs from model input and output', async () => {
+  test('removes excluded automation from all model fields and preserves release context', async () => {
     fetchPRInfo.mockResolvedValue({
       status: 'success',
       data: { number: 599, author: 'github-actions[bot]' },
     });
-    const modelInputs = [];
-    const provider = makeProvider();
-    provider.generate = jest.fn(async (input) => {
-      modelInputs.push(input);
-      return {
-        changes: Object.fromEntries(
-          input.changes.map(({ id, category }) => [id, { category }]),
-        ),
-      };
-    });
+    const modelInputs: LLMInput[] = [];
+    const provider = makeModelProvider(modelInputs);
+    const releaseBody = [
+      'This release includes a hand-written overview.',
+      '',
+      "## What's Changed",
+      `- ${pr599Title} in #599 by @github-actions[bot]`,
+      '- Add useful feature in #700 by @alice',
+      '- Update dependency in #701 by @dependabot[bot]',
+      '- Refresh generated clients in #702 by @renovate[bot]',
+      '',
+      '## Maintainer notes',
+      'Keep this explanation for users.',
+    ].join('\n');
     const params = buildParams({
-      releaseBody: '',
+      releaseBody,
       customInstructions: 'Use concise wording.',
       provider,
       commitList: [
         { sha: 'automation-599', subject: 'docs(changelog): 1.18.1' },
         { sha: 'feature-700', subject: 'feat: add useful feature' },
+        { sha: 'dependabot-701', subject: 'chore(deps): update package' },
+        {
+          sha: 'renovate-702',
+          subject: 'chore(deps): refresh generated clients',
+        },
       ],
-      prs: '- docs(changelog): 1.18.1 (#599)\n- Add useful feature (#700)',
+      prs: [
+        `- ${pr599Title} (#599)`,
+        '- Add useful feature (#700)',
+        '- Update dependency (#701)',
+        '- Refresh generated clients (#702)',
+      ].join('\n'),
+      prMapBySha: {
+        'automation-599': [599],
+        'feature-700': [700],
+        'dependabot-701': [701],
+        'renovate-702': [702],
+      },
+      pullRequestsBySha: {
+        'automation-599': [
+          { number: 599, title: pr599Title, author: 'github-actions[bot]' },
+        ],
+        'feature-700': [
+          { number: 700, title: 'feat: add useful feature', author: 'alice' },
+        ],
+        'dependabot-701': [
+          {
+            number: 701,
+            title: 'chore(deps): update package',
+            author: 'dependabot[bot]',
+          },
+        ],
+        'renovate-702': [
+          {
+            number: 702,
+            title: 'chore(deps): refresh generated clients',
+            author: 'renovate[bot]',
+          },
+        ],
+      },
+      changedFilesBySha: {
+        'automation-599': ['CHANGELOG.md'],
+        'feature-700': ['src/feature.ts'],
+        'dependabot-701': ['package.json', 'pnpm-lock.yaml'],
+        'renovate-702': ['package.json', 'pnpm-lock.yaml'],
+      },
+    });
+
+    const result = await buildChangelogLlmOutput(params);
+
+    expect(provider.generate).toHaveBeenCalledTimes(1);
+    expect(modelInputs[0].gitLog).not.toContain('docs(changelog): 1.18.1');
+    expect(modelInputs[0].mergedPRs).not.toContain('#599');
+    expect(modelInputs[0].releaseBody).not.toContain('docs(changelog): 1.18.1');
+    expect(modelInputs[0].releaseBody).toContain(
+      'This release includes a hand-written overview.',
+    );
+    expect(modelInputs[0].releaseBody).toContain(
+      'Keep this explanation for users.',
+    );
+    expect(modelInputs[0].changes?.map(({ id }) => id)).toEqual([
+      'pr:700',
+      'pr:701',
+      'pr:702',
+    ]);
+    expect(modelInputs[0].gitLog).toContain('update package');
+    expect(modelInputs[0].mergedPRs).toContain('#701');
+    expect(modelInputs[0].mergedPRs).toContain('#702');
+    expect(result.draft.sourceChanges).toHaveLength(4);
+    expect(result.draft.excludedChanges).toMatchObject([
+      { reason: 'release-automation', change: { id: 'pr:599' } },
+    ]);
+    expect(result.llm.new_section_markdown).toContain('Add useful feature');
+    expect(result.llm.new_section_markdown).not.toContain('1.18.1');
+    expect(result.llm.new_section_markdown).toContain('Update dependency');
+    expect(result.llm.new_section_markdown).toContain('generated clients');
+
+    const fetchedWhyPrs: number[] = [];
+    const fetchPRDetails = jest.fn<FetchPRDetails>();
+    fetchPRDetails.mockImplementation(async (_owner, _repo, prNumber) => {
+      fetchedWhyPrs.push(prNumber);
+      return {
+        status: 'success',
+        data: {
+          number: prNumber,
+          title: `PR ${prNumber}`,
+          body: 'This change improves the project for its users.',
+        },
+      };
+    });
+    await runWhyExtraction({
+      cli: {
+        why: true,
+        whyEngine: 'llm',
+        noAi: false,
+        whyMaxPrs: 20,
+        whyMaxCharsPerPr: 800,
+        whyConfidence: 'medium',
+        whyLabel: 'Why',
+      },
+      llm: result.llm,
+      draft: result.draft,
+      provider,
+      hasProviderKey: true,
+      owner: 'necoz-oss',
+      repo: 'is-kit',
+      githubApiBase: 'https://api.github.com',
+      fetchPRDetails,
+    });
+    expect(fetchedWhyPrs).not.toContain(599);
+    expect(
+      provider.extractWhyNotes.mock.calls.flatMap(([input]) =>
+        input.items.map(({ changeId }) => changeId),
+      ),
+    ).not.toContain('pr:599');
+  });
+
+  test('keeps automation in every model input field when explicitly included', async () => {
+    fetchPRInfo.mockResolvedValue({
+      status: 'success',
+      data: { number: 599, author: 'github-actions[bot]' },
+    });
+    const modelInputs: LLMInput[] = [];
+    const provider = makeModelProvider(modelInputs);
+    const params = buildParams({
+      releaseBody: `Manual overview.\n\n## What's Changed\n- ${pr599Title} in #599 by @github-actions[bot]`,
+      customInstructions: 'Use concise wording.',
+      includeReleaseAutomation: true,
+      provider,
+      commitList: [{ sha: 'automation-599', subject: pr599Title }],
+      prs: `- ${pr599Title} (#599)`,
+      prMapBySha: { 'automation-599': [599] },
+      pullRequestsBySha: {
+        'automation-599': [
+          { number: 599, title: pr599Title, author: 'github-actions[bot]' },
+        ],
+      },
+      changedFilesBySha: { 'automation-599': ['CHANGELOG.md'] },
+    });
+
+    const result = await buildChangelogLlmOutput(params);
+
+    expect(modelInputs[0].releaseBody).toContain(pr599Title);
+    expect(modelInputs[0].gitLog).toContain(pr599Title);
+    expect(modelInputs[0].mergedPRs).toContain('#599');
+    expect(modelInputs[0].changes?.map(({ id }) => id)).toContain('pr:599');
+    expect(result.draft.excludedChanges).toEqual([]);
+    expect(result.llm.new_section_markdown).toContain('1.18.1');
+  });
+
+  test('filters title-mapped release notes by their stable source identity', async () => {
+    const modelInputs: LLMInput[] = [];
+    const provider = makeModelProvider(modelInputs);
+    const params = buildParams({
+      releaseBody: `A manual introduction.\n\n## What's Changed\n- ${pr599Title} by @github-actions[bot]\n- ${pr599Title} by @github-actions[bot]\n- Add useful feature in #700 by @alice`,
+      customInstructions: 'Use concise wording.',
+      titleToPr: { [pr599Title.toLowerCase()]: 599 },
+      provider,
+      commitList: [
+        { sha: 'automation-599', subject: pr599Title },
+        { sha: 'feature-700', subject: 'feat: add useful feature' },
+      ],
+      prs: `- ${pr599Title} (#599)\n- Add useful feature (#700)`,
       prMapBySha: { 'automation-599': [599], 'feature-700': [700] },
       pullRequestsBySha: {
         'automation-599': [
@@ -121,12 +313,18 @@ describe('release automation filtering through changelog generation', () => {
 
     const result = await buildChangelogLlmOutput(params);
 
-    expect(provider.generate).toHaveBeenCalledTimes(1);
-    expect(modelInputs[0].gitLog).not.toContain('docs(changelog): 1.18.1');
-    expect(modelInputs[0].mergedPRs).not.toContain('#599');
-    expect(modelInputs[0].changes.map(({ id }) => id)).toEqual(['pr:700']);
-    expect(result.llm.new_section_markdown).toContain('add useful feature');
-    expect(result.llm.new_section_markdown).not.toContain('1.18.1');
+    expect(modelInputs[0].releaseBody).toContain('A manual introduction.');
+    expect(modelInputs[0].releaseBody).not.toContain(pr599Title);
+    expect(result.draft.sourceChanges[0].id).toBe('release-note:0');
+    expect(result.draft.excludedChanges).toEqual(
+      expect.arrayContaining([
+        {
+          reason: 'release-automation',
+          change: expect.objectContaining({ id: 'release-note:0' }),
+          detail: 'release-automation:pr:599',
+        },
+      ]),
+    );
   });
 
   test.each([
