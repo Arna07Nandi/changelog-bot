@@ -54,6 +54,8 @@ export type DeterminismCheckResult = {
 
 /** Whitelisted metadata fields retained with a determinism failure artifact. */
 export type SanitizedRunDiagnostics = {
+  diagnosticsParseStatus: 'parsed' | 'missing' | 'malformed';
+  diagnosticsFallback?: string;
   fallbackReasons: string[];
   metadata?: {
     totalLookups: number;
@@ -64,11 +66,17 @@ export type SanitizedRunDiagnostics = {
   };
 };
 
+/** Parsed JSON report or an explicit indication that parsing failed. */
+export type DryRunDiagnosticsParseResult =
+  | { status: 'parsed'; report: unknown }
+  | { status: 'missing' | 'malformed'; fallbackReason: string };
+
 /** One complete run retained only when its audience fails determinism. */
 export type DeterminismFailureArtifact = {
   caseId: string;
   audience: 'all' | 'user';
   runNumber: number;
+  /** Markdown extracted and normalized exactly as it is for release-gate comparison. */
   markdown: string;
   diagnostics: SanitizedRunDiagnostics;
   /** Exact changed text against the first run for this audience. */
@@ -105,9 +113,23 @@ function sanitizeDiagnosticText(value: unknown): string {
  * @param report Parsed dry-run JSON report.
  * @returns Sanitized fallback and metadata diagnostics.
  */
-export function sanitizeRunDiagnostics(report: unknown): SanitizedRunDiagnostics {
+export function sanitizeRunDiagnostics(
+  parseResult: DryRunDiagnosticsParseResult,
+): SanitizedRunDiagnostics {
+  if (parseResult.status !== 'parsed') {
+    return {
+      diagnosticsParseStatus: parseResult.status,
+      diagnosticsFallback: parseResult.fallbackReason,
+      fallbackReasons: [],
+    };
+  }
+  const report = parseResult.report;
   if (typeof report !== 'object' || report === null) {
-    return { fallbackReasons: [] };
+    return {
+      diagnosticsParseStatus: 'malformed',
+      diagnosticsFallback: 'JSON diagnostic report was not an object',
+      fallbackReasons: [],
+    };
   }
   const record = report as Record<string, unknown>;
   const stringList = (value: unknown): string[] =>
@@ -123,7 +145,10 @@ export function sanitizeRunDiagnostics(report: unknown): SanitizedRunDiagnostics
       : undefined;
 
   if (!sourceMetadata) {
-    return { fallbackReasons: stringList(record.fallbackReasons) };
+    return {
+      diagnosticsParseStatus: 'parsed',
+      fallbackReasons: stringList(record.fallbackReasons),
+    };
   }
 
   const sourceFailureCounts =
@@ -142,6 +167,7 @@ export function sanitizeRunDiagnostics(report: unknown): SanitizedRunDiagnostics
     typeof value === 'number' && Number.isFinite(value) ? value : 0;
 
   return {
+    diagnosticsParseStatus: 'parsed',
     fallbackReasons: stringList(record.fallbackReasons),
     metadata: {
       totalLookups: count(sourceMetadata.totalLookups),
@@ -154,28 +180,73 @@ export function sanitizeRunDiagnostics(report: unknown): SanitizedRunDiagnostics
 }
 
 /**
- * Extract the first JSON object emitted by `--dry-run-json-report`.
+ * Extract the JSON object emitted after the CLI's dry-run header.
  * @param stdout Complete CLI stdout.
- * @returns Parsed JSON report, or an empty object when absent or malformed.
+ * @returns Parsed report or an explicit missing/malformed result.
  */
-export function parseDryRunJsonDiagnostics(stdout: string): unknown {
-  const objectStart = stdout.indexOf('\n{');
-  if (objectStart < 0) return {};
-  const start = objectStart + 1;
-  const reportEnd = stdout.indexOf('\n\n', start);
-  if (reportEnd < 0) return {};
-  try {
-    return JSON.parse(stdout.slice(start, reportEnd)) as unknown;
-  } catch {
-    return {};
+export function parseDryRunJsonDiagnostics(
+  stdout: string,
+): DryRunDiagnosticsParseResult {
+  const header = '==== DRY RUN (no PR) ====';
+  const headerIndex = stdout.indexOf(header);
+  if (headerIndex < 0) {
+    return {
+      status: 'missing',
+      fallbackReason: 'Dry-run JSON report header was not found',
+    };
   }
+  const start = stdout.indexOf('\n', headerIndex + header.length) + 1;
+  if (start === 0 || stdout[start] !== '{') {
+    return {
+      status: 'malformed',
+      fallbackReason: 'JSON diagnostic report did not follow the dry-run header',
+    };
+  }
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  for (let index = start; index < stdout.length; index += 1) {
+    const character = stdout[index];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (character === '\\') escaped = true;
+      else if (character === '"') inString = false;
+      continue;
+    }
+    if (character === '"') inString = true;
+    else if (character === '{') depth += 1;
+    else if (character === '}') {
+      depth -= 1;
+      if (depth === 0) {
+        try {
+          return {
+            status: 'parsed',
+            report: JSON.parse(stdout.slice(start, index + 1)) as unknown,
+          };
+        } catch {
+          return {
+            status: 'malformed',
+            fallbackReason: 'JSON diagnostic report could not be parsed',
+          };
+        }
+      }
+    }
+  }
+  return {
+    status: 'malformed',
+    fallbackReason: 'JSON diagnostic report ended before its object closed',
+  };
 }
 
 /**
- * Create an exact, unnormalized text diff using the one differing span.
+ * Create an exact diff of the Markdown strings compared by the release gate.
+ *
+ * These strings have already passed through `extractChangelogMarkdown`, which
+ * normalizes CRLF to LF and trims trailing whitespace. This diff preserves all
+ * differences in that compared representation; it is not a raw-stdout diff.
  * @param baseline First run's Markdown.
  * @param compared Later run's Markdown.
- * @returns Diff with exact changed text represented as JSON strings.
+ * @returns Exact changed span represented as JSON strings.
  */
 export function createExactTextDiff(
   baseline: string,
