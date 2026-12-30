@@ -265,6 +265,88 @@ describe('release utils', () => {
     ).toEqual({ 'pr:253': 'Chore' });
   });
 
+  test.each([
+    [
+      'PR #114',
+      'chore(deps): bump @hookform/resolvers from 5.9.1 to 6.0.0',
+      114,
+      'bump @hookform/resolvers from 5.9.1 to 6.0.0',
+    ],
+    [
+      'PR #123',
+      'chore(deps): bump @hookform/resolvers from 6.0.2 to 7.0.3',
+      123,
+      'bump @hookform/resolvers from 6.0.2 to 7.0.3',
+    ],
+    [
+      'PR #129',
+      'chore(deps-dev): bump @testing-library/jest-dom from 7.0.1 to 8.0.0',
+      129,
+      'bump @testing-library/jest-dom from 7.0.1 to 8.0.0',
+    ],
+  ])(
+    'preserves scoped package and Dependabot attribution for %s',
+    (_label, title, pr, normalizedTitle) => {
+      const body = `## What's Changed\n- ${title} by @dependabot[bot] in https://github.com/acme/repo/pull/${pr}`;
+
+      expect(
+        parseReleaseNotes(body, { owner: 'acme', repo: 'repo' }).items,
+      ).toEqual([
+        {
+          rawTitle: title,
+          title: normalizedTitle,
+          author: 'dependabot[bot]',
+          pr,
+          url: `https://github.com/acme/repo/pull/${pr}`,
+        },
+      ]);
+    },
+  );
+
+  test('preserves scoped names and ordinary mentions when attribution is absent or malformed', () => {
+    const parsed = parseReleaseNotes(
+      [
+        "## What's Changed",
+        '- chore(deps): bump @scope/package from 1.0.0 to 1.1.0 in #301',
+        '- docs: mention @alice in the guide in #302',
+        '- docs: mention @bob in the guide by @alice trailing text in #303',
+        '- docs: malformed attribution by alice in #304',
+      ].join('\n'),
+      { owner: 'acme', repo: 'repo' },
+    );
+
+    expect(parsed.items).toEqual([
+      {
+        rawTitle: 'chore(deps): bump @scope/package from 1.0.0 to 1.1.0',
+        title: 'bump @scope/package from 1.0.0 to 1.1.0',
+        author: undefined,
+        pr: 301,
+        url: 'https://github.com/acme/repo/pull/301',
+      },
+      {
+        rawTitle: 'docs: mention @alice in the guide',
+        title: 'mention @alice in the guide',
+        author: undefined,
+        pr: 302,
+        url: 'https://github.com/acme/repo/pull/302',
+      },
+      {
+        rawTitle: 'docs: mention @bob in the guide by @alice trailing text',
+        title: 'mention @bob in the guide by @alice trailing text',
+        author: undefined,
+        pr: 303,
+        url: 'https://github.com/acme/repo/pull/303',
+      },
+      {
+        rawTitle: 'docs: malformed attribution by alice',
+        title: 'malformed attribution by alice',
+        author: undefined,
+        pr: 304,
+        url: 'https://github.com/acme/repo/pull/304',
+      },
+    ]);
+  });
+
   test('parseReleaseNotes preserves custom sections and handles typographic headings', () => {
     const whatsNewHeading = 'What\u2019s New \u{1F680}';
     const body = [

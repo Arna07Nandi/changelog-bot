@@ -49,6 +49,28 @@ function expected(...blocks: string[][]): string {
 }
 
 describe('authored release-note sections around the categories', () => {
+  test('renders pinned scoped dependency entries without changing package names or duplicating authors', () => {
+    const body = [
+      "## What's Changed",
+      '- chore(deps): bump @hookform/resolvers from 5.9.1 to 6.0.0 by @dependabot[bot] in https://github.com/acme/tool/pull/114',
+      '- chore(deps): bump @hookform/resolvers from 6.0.2 to 7.0.3 by @dependabot[bot] in https://github.com/acme/tool/pull/123',
+      '- chore(deps-dev): bump @testing-library/jest-dom from 7.0.1 to 8.0.0 by @dependabot[bot] in https://github.com/acme/tool/pull/129',
+    ].join('\n');
+
+    expect(render(body)).toBe(
+      [
+        '## [v1.2.0] - 2026-12-04',
+        '',
+        '### Chore',
+        '',
+        '- bump @hookform/resolvers from 5.9.1 to 6.0.0 by @dependabot[bot] in [#114](https://github.com/acme/tool/pull/114)',
+        '- bump @hookform/resolvers from 6.0.2 to 7.0.3 by @dependabot[bot] in [#123](https://github.com/acme/tool/pull/123)',
+        '- bump @testing-library/jest-dom from 7.0.1 to 8.0.0 by @dependabot[bot] in [#129](https://github.com/acme/tool/pull/129)',
+        '',
+      ].join('\n'),
+    );
+  });
+
   test("renders sections written above What's Changed before the categories", () => {
     const body = [
       '## Highlights',
