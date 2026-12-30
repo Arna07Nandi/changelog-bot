@@ -537,7 +537,7 @@ export default function ConfigurationPage() {
             </thead>
             <tbody>
               {mappings.map(([cli, json, action, workflow]) => (
-                <tr key={cli}>
+                <tr key={`${cli}:${json}:${action}:${workflow}`}>
                   <td>
                     <code>{cli}</code>
                   </td>
