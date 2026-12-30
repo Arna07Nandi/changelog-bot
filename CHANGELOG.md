@@ -5,6 +5,303 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.0.0] - 2026-12-30
+
+### changelog-bot v1.0.0 is here! 🎉🐈
+
+Finally, we've made it!!
+
+Today, we're excited to announce the first stable release of **changelog-bot**!
+
+What started as a small tool to automate changelog generation has gradually grown into something much more, thanks to the wonderful developers who have contributed their ideas, time, and creativity.
+
+Our goal has always been simple.
+
+> Releases should feel exciting, not tedious.
+
+Let's take a look at what we've built together! 🚀
+
+### 🤖 What can changelog-bot do?
+
+changelog-bot turns your Git history, pull requests, and GitHub release notes into readable changelogs.
+
+You can use it as a:
+
+- CLI tool
+- GitHub Action
+- Reusable GitHub workflow
+
+Whether you're maintaining a small personal project or working with a larger development team, changelog-bot helps you spend less time writing changelogs and more time building things!
+
+#### 🌱 No AI? No problem!
+
+You don't need an AI provider or an API key to generate a changelog.
+
+changelog-bot supports deterministic generation, which builds changelogs directly from your repository's information.
+
+Try it right now inside your Git repository!
+
+```bash
+pnpm dlx @nyaomaru/changelog-bot@1.0.0 \
+  --release-tag HEAD \
+  --release-name Unreleased \
+  --no-ai \
+  --dry-run
+```
+
+No files are modified. No pull requests are created.
+
+Just take a little peek at your next changelog! 👀
+
+#### 🧠 Optional AI support
+
+Want a little extra help with your changelog?
+
+changelog-bot supports multiple AI providers:
+
+- OpenAI
+- Anthropic (Claude)
+- Google (Gemini)
+- xAI (Grok)
+
+AI can help classify changes and refine changelog descriptions.
+
+And if AI generation fails, changelog-bot can fall back to deterministic generation by default.
+
+**AI is an option, not a requirement.**
+
+#### 💭 Not just WHAT changed, but WHY!
+
+A changelog usually tells us what changed.
+
+But sometimes, understanding why something changed is just as important.
+
+Our optional **WHY notes** feature explores the information available in pull requests and linked issues to help explain the reasoning behind changes.
+
+For example:
+
+```md
+### Fixed
+
+- Prevent duplicate requests when refreshing the page.
+  - WHY: Repeated refreshes could trigger unnecessary
+    requests and cause inconsistent application state.
+```
+
+We want changelogs to help developers understand the decisions behind a release, not just its list of changes.
+
+WHY notes are opt-in and should be reviewed before publication. When reliable reasoning cannot be found, omitting a WHY note is better than inventing one.
+
+This is an area we're particularly excited to continue exploring!
+
+#### 🎯 Your changelog, your audience!
+
+Not everyone needs to see every change.
+
+changelog-bot supports two audience modes:
+
+- `all` — A detailed changelog, including maintenance changes.
+- `user` — A changelog focused on user-facing changes.
+
+You can also customize comparison links, choose output destinations, check for changelog drift, and exclude automated release housekeeping entries.
+
+Your changelog, your style! 🐈
+
+### 🏠 We have a new documentation website!
+
+Yes!! changelog-bot finally has its own documentation website! 🎉
+
+We've created a dedicated place where you can explore:
+
+- Getting started
+- CLI and GitHub Actions setup
+- Usage examples
+- AI providers and WHY notes
+- Configuration options
+
+We've focused on making the documentation simple, approachable, and practical.
+
+Most importantly, we want you to be able to copy an example, paste it into your project, and get started without unnecessary configuration.
+
+📚 **[Visit the changelog-bot documentation]([DOCS_URL])**
+
+Come and take a look!
+
+### 🛡️ What makes v1.0.0 special?
+
+v1 isn't just about adding more features.
+
+It's about building a foundation that developers can rely on.
+
+Throughout our journey toward v1, we've worked on:
+
+- Deterministic changelog generation
+- More accurate change classification
+- Markdown preservation and rendering
+- GitHub metadata handling
+- AI provider reliability
+- Public API and configuration consistency
+- Real-repository evaluations
+- Backward compatibility and version management
+
+Our test suite now includes **over 1,900 tests across 121 test suites**.
+
+We've also evaluated changelog generation against real releases from actual open-source projects.
+
+There's always room for improvement, but we're proud of how far changelog-bot has come!
+
+### 💚 Meet the wonderful people behind changelog-bot!
+
+changelog-bot wouldn't be where it is today without its contributors.
+
+I'd especially like to introduce some of the amazing developers who have helped shape this project.
+
+#### 🐈 [@noahkhomer18](https://github.com/noahkhomer18)
+
+Noah has contributed to so many different areas of changelog-bot!
+
+From change classification and repository detection to changelog drift checks, real-repository evaluation, and public contract testing, his contributions have helped make changelog-bot more reliable and easier to use.
+
+Thank you for continuously improving the project and caring about the little details!
+
+#### 🐈 [@johnnylemonny](https://github.com/johnnylemonny)
+
+Johnnylemonny has played an important role in building the foundations of changelog-bot v1.
+
+His contributions include deterministic generation, output destinations, GitHub metadata handling, WHY extraction, evaluation tools, and xAI provider support.
+
+So many of the ideas we wanted to explore became real features through his contributions.
+
+Thank you for helping turn those ideas into reality!
+
+#### 🐈 [@naheel0](https://github.com/naheel0)
+
+Naheel has helped make changelog-bot more robust, maintainable, and approachable.
+
+From tricky Markdown edge cases to public contract validation, troubleshooting guides, and contributor documentation, his work has improved both the developer experience and the quality of our codebase.
+
+Thank you for all your thoughtful contributions!
+
+#### And many more wonderful contributors! 😻
+
+- **[@sreevatsa33](https://github.com/sreevatsa33)** — More reliable Markdown rendering for WHY notes.
+- **[@jay23606](https://github.com/jay23606)** — Markdown fixes and more accurate evaluation tools.
+- **[@Yshuro](https://github.com/Yshuro)** — Classification improvements and regression coverage.
+- **[@kalongol](https://github.com/kalongol)** — Audience filtering, PR mapping, and documentation.
+- **[@sorathiya903](https://github.com/sorathiya903)** — Audience policies and practical output examples.
+- **[@LakBud](https://github.com/LakBud)** — More reliable AI provider requests.
+- **[@MaxonT](https://github.com/MaxonT)** — GitHub Action release-note output.
+- **[@xryanlee](https://github.com/xryanlee)** — Markdown handling, testing, and contributor documentation.
+- **[@dbdefault](https://github.com/dbdefault)** — Runtime guards, metadata handling, and Markdown improvements.
+
+And to everyone who has contributed code, reported bugs, shared feedback, reviewed changes, or simply tried changelog-bot:
+
+**Thank you so much!! 💚**
+
+Every contribution, no matter how small, has helped us reach this milestone.
+
+Take a look at all the wonderful people behind the project:
+
+[Meet our contributors](https://github.com/necoz-oss/changelog-bot/graphs/contributors)
+
+### 🌏 What's next?
+
+v1.0.0 isn't the end of our journey.
+
+It's the beginning of a new chapter!
+
+Moving forward, we'd love to explore:
+
+- More meaningful and accurate changelogs.
+- Better WHY extraction and evaluation.
+- More ways to present and share release information.
+- An even simpler developer experience.
+- More collaboration with the open-source community.
+
+But we don't want to add features just for the sake of adding features.
+
+We want to keep building something small, simple, and genuinely useful.
+
+That's what **Necoz** is all about.
+
+### 🐾 Come and join us!
+
+Have an idea? Found something strange? Want to improve a tiny part of the project?
+
+You're always welcome!
+
+⭐ [GitHub](https://github.com/necoz-oss/changelog-bot)
+
+📚 [Documentation]([DOCS_URL])
+
+📦 [npm](https://www.npmjs.com/package/@nyaomaru/changelog-bot)
+
+🐈 [Necoz Community](https://dev.to/necoz)
+
+Thank you for being part of our little adventure.
+
+Let's keep building wonderful things together!
+
+**Happy changelogging!!** 🚀💚
+
+— nyaomaru & Necoz
+
+---
+
+### Added
+
+- exclude release automation housekeeping entries by @nyaomaru in [#527](https://github.com/necoz-oss/changelog-bot/pull/527)
+  - Why: These bookkeeping changes add self-referential noise without describing a product change.
+
+### Fixed
+
+- configure identity for major tag updates by @nyaomaru in [#506](https://github.com/necoz-oss/changelog-bot/pull/506)
+- prioritize concrete rationale by @nyaomaru in [#508](https://github.com/necoz-oss/changelog-bot/pull/508)
+- prevent malformed Markdown in extracted rationale notes by @sreevatsa33 in [#525](https://github.com/necoz-oss/changelog-bot/pull/525)
+- preserve safe WHY evidence boundaries by @nyaomaru in [#528](https://github.com/necoz-oss/changelog-bot/pull/528)
+- preserve long problem rationale candidates by @nyaomaru in [#528](https://github.com/necoz-oss/changelog-bot/pull/528)
+- preserve structured rationale evidence by @nyaomaru in [#530](https://github.com/necoz-oss/changelog-bot/pull/530)
+- preserve combined and nested Markdown emphasis by @sreevatsa33 in [#532](https://github.com/necoz-oss/changelog-bot/pull/532)
+- keep automation filtering stable during rate limits by @nyaomaru in [#537](https://github.com/necoz-oss/changelog-bot/pull/537)
+- preserve scoped package names and authors by @nyaomaru in [#539](https://github.com/necoz-oss/changelog-bot/pull/539)
+- preserve author usernames ending in by and by @nyaomaru in [#545](https://github.com/necoz-oss/changelog-bot/pull/545)
+- patch vulnerable transitive dependencies by @nyaomaru in [#546](https://github.com/necoz-oss/changelog-bot/pull/546)
+  - Why: Update the root `minimatch` override to patch a vulnerability affecting development tooling.
+
+### Docs
+
+- streamline README for v1 preparation by @nyaomaru in [#511](https://github.com/necoz-oss/changelog-bot/pull/511)
+- align contributor setup with providers and auth by @naheel0 in [#513](https://github.com/necoz-oss/changelog-bot/pull/513)
+- document AI trust boundaries by @nyaomaru in [#514](https://github.com/necoz-oss/changelog-bot/pull/514)
+- add introduction page by @nyaomaru in [#520](https://github.com/necoz-oss/changelog-bot/pull/520)
+- add initial changelog-bot documentation by @nyaomaru in [#519](https://github.com/necoz-oss/changelog-bot/pull/519)
+
+### Test
+
+- cover unresolved dist alias detection by @MikeiasYuri in [#509](https://github.com/necoz-oss/changelog-bot/pull/509)
+- check the secret mappings of both reusable workflows by @noahkhomer18 in [#510](https://github.com/necoz-oss/changelog-bot/pull/510)
+- expand changed-file fallback coverage by @volkan-creator in [#512](https://github.com/necoz-oss/changelog-bot/pull/512)
+- cover npm version resolution for pinned and non-version refs by @noahkhomer18 in [#515](https://github.com/necoz-oss/changelog-bot/pull/515)
+- align release automation fixtures with default contract by @nyaomaru in [#531](https://github.com/necoz-oss/changelog-bot/pull/531)
+- retain per-run artifacts on determinism failures by @nyaomaru in [#534](https://github.com/necoz-oss/changelog-bot/pull/534)
+
+### Chore
+
+- bump jdx/mise-action from 5.6.1 to 5.6.2 in the actions group by @dependabot[bot] in [#516](https://github.com/necoz-oss/changelog-bot/pull/516)
+- bump the minor-and-patch group with 3 updates by @dependabot[bot] in [#517](https://github.com/necoz-oss/changelog-bot/pull/517)
+- bump js-yaml from 4.3.2 to 5.6.1 by @dependabot[bot] in [#518](https://github.com/necoz-oss/changelog-bot/pull/518)
+- update README image by @nyaomaru in [#540](https://github.com/necoz-oss/changelog-bot/pull/540)
+- prepare v1.0.0 by @nyaomaru in [#541](https://github.com/necoz-oss/changelog-bot/pull/541)
+
+### New Contributors
+
+* @MikeiasYuri made their first contribution in https://github.com/necoz-oss/changelog-bot/pull/509
+* @volkan-creator made their first contribution in https://github.com/necoz-oss/changelog-bot/pull/512
+* @sreevatsa33 made their first contribution in https://github.com/necoz-oss/changelog-bot/pull/525
+
+[v1.0.0]: https://github.com/necoz-oss/changelog-bot/compare/v0.14.1...v1.0.0
+**Full Changelog**: https://github.com/necoz-oss/changelog-bot/compare/v0.14.1...v1.0.0
+
 ## [v0.14.1] - 2026-12-22
 
 `changelog-bot` v0.14.1 is here! 🎉
