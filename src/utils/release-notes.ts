@@ -19,7 +19,6 @@ import {
 import { stripConventionalPrefix } from '@/utils/title-normalize.js';
 import { buildIdentifiedReleaseItems } from '@/utils/release-items.js';
 
-const AUTHOR_USERNAME_MATCH_INDEX = 1;
 const FULL_MATCH_INDEX = 0;
 const URL_PR_NUMBER_MATCH_INDEX = 1;
 const REF_PAREN_PR_NUMBER_MATCH_INDEX = 1;
@@ -30,7 +29,7 @@ const ASCII_DELETE_CODE = 127;
 const COMPARE_RANGE_REF_COUNT = 2;
 const PR_URL_RE = /https?:\/\/\S+\/pull\/(\d+)/;
 const PR_REF_RE = /\(#?(\d+)\)|#(\d+)/;
-const AUTHOR_RE = /@([A-Za-z0-9_-]+(?:\[bot\])?)/;
+const AUTHOR_SUFFIX_RE = /\s+by\s+@([A-Za-z0-9_-]+(?:\[bot\])?)\s*$/i;
 const TRAILING_BY_IN_RE = /\s*(by|in)\s*$/i;
 const TYPOGRAPHIC_APOSTROPHE_RE = /[’`´]/g;
 const HTML_COMMENT_LINE_RE = /^\s*<!--.*-->\s*$/;
@@ -54,10 +53,10 @@ function stripTrailingByIn(input: string): string {
 }
 
 function extractAuthor(text: string): { author?: string; text: string } {
-  const authorMatch = text.match(AUTHOR_RE);
+  const authorMatch = text.match(AUTHOR_SUFFIX_RE);
   if (!authorMatch) return { text };
   return {
-    author: authorMatch[AUTHOR_USERNAME_MATCH_INDEX],
+    author: authorMatch[1],
     text: text.replace(authorMatch[FULL_MATCH_INDEX], '').trim(),
   };
 }
@@ -123,7 +122,10 @@ function parseReleaseLine(
 ): ReleaseItem | undefined {
   if (!line) return undefined;
   const text = stripBulletPrefix(line);
-  const { pr, url, text: textWithoutPr } = extractPr(text, repo);
+  const { pr, url, text: extractedText } = extractPr(text, repo);
+  // WHY: Removing a trailing PR link/reference leaves its `in` connector behind
+  // when GitHub places author attribution before the link.
+  const textWithoutPr = pr ? stripTrailingByIn(extractedText) : extractedText;
   const { author, text: authorStripped } = extractAuthor(textWithoutPr);
   const rawTitle = stripTrailingByIn(authorStripped);
   const title = stripConventionalPrefix(rawTitle);
