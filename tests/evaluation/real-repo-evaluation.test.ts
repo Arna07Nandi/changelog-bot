@@ -11,6 +11,7 @@ import {
 } from '@/evaluation/real-repo-corpus.js';
 import {
   categoryFamilyMatches,
+  extractChangelogMarkdown,
   findMatchingEntries,
   parseChangelogRelease,
   parseDryRunStdout,
@@ -23,9 +24,13 @@ import {
 import {
   compareDeterminismRuns,
   countDeterminismFailures,
+  createDeterminismFailureArtifacts,
+  createExactTextDiff,
+  parseDryRunJsonDiagnostics,
   parseCaseFilters,
   parseRunnerOptions,
   resolveRealRepoEvalExitCode,
+  sanitizeRunDiagnostics,
 } from '@/evaluation/run-real-repo-evaluation.js';
 
 const EVAL_ROOT = resolveRealRepoEvalRoot();
@@ -1041,6 +1046,181 @@ describe('compareDeterminismRuns', () => {
     expect(mismatched.matched).toBe(false);
     expect(mismatched.detail).toContain('across 3 runs');
     expect(mismatched.detail).toContain('all');
+  });
+  test('captures complete outputs and exact diffs only for the mismatching audience', () => {
+    const markdownByAudience = new Map([
+      ['all', ['# Changelog\n\n- old\n', '# Changelog\n\n- new\n']],
+      ['user', ['# User\n', '# User\n']],
+    ] as const);
+    const diagnosticsByAudience = new Map([
+      ['all', [{ fallbackReasons: ['first'] }, { fallbackReasons: ['second'] }]],
+      ['user', [{ fallbackReasons: [] }, { fallbackReasons: [] }]],
+    ] as const);
+
+    const artifacts = createDeterminismFailureArtifacts(
+      'case-a',
+      markdownByAudience,
+      diagnosticsByAudience,
+      2,
+    );
+
+    expect(artifacts).toHaveLength(2);
+    expect(artifacts.map(({ caseId, audience, runNumber }) => ({
+      caseId,
+      audience,
+      runNumber,
+    }))).toEqual([
+      { caseId: 'case-a', audience: 'all', runNumber: 1 },
+      { caseId: 'case-a', audience: 'all', runNumber: 2 },
+    ]);
+    expect(artifacts.map((artifact) => artifact.markdown)).toEqual(
+      markdownByAudience.get('all'),
+    );
+    expect(artifacts.map((artifact) => artifact.diagnostics)).toEqual(
+      diagnosticsByAudience.get('all'),
+    );
+    expect(artifacts[1]?.diffFromRun1).toContain('-"old"');
+    expect(artifacts[1]?.diffFromRun1).toContain('+"new"');
+    const determinism = compareDeterminismRuns(markdownByAudience, 2);
+    expect(
+      resolveRealRepoEvalExitCode({
+        caseCount: 1,
+        notEvaluated: 0,
+        zeroToleranceFailures: 0,
+        determinismFailures: countDeterminismFailures([{ determinism }]),
+      }),
+    ).toBe(1);
+    expect(
+      createDeterminismFailureArtifacts(
+        'case-a',
+        new Map([
+          ['all', ['same', 'same']],
+          ['user', ['same', 'same']],
+        ]),
+        new Map(),
+        2,
+      ),
+    ).toEqual([]);
+  });
+
+  test('sanitizes allowlisted dry-run diagnostics and ignores other fields', () => {
+    const stdout = [
+      '==== DRY RUN (no PR) ====',
+      JSON.stringify({
+        provider: 'openai',
+        fallbackReasons: [
+          'authorization=super-secret',
+          'fallback okay',
+          'ghp_123456789012345678901234567890',
+        ],
+        metadata: {
+          totalLookups: 3,
+          successfulLookups: 2,
+          degradedLookups: 1,
+          failureCounts: { 'rate-limited': 1, secretField: 99 },
+          fallbackReasons: ['Bearer super-secret'],
+          credential: 'never persist',
+        },
+        outcome: { raw: 'not persisted' },
+      }),
+      '',
+      '# Changelog',
+    ].join('\n');
+    const diagnostics = sanitizeRunDiagnostics(
+      parseDryRunJsonDiagnostics(stdout),
+    );
+
+    expect(diagnostics).toEqual({
+      diagnosticsParseStatus: 'parsed',
+      fallbackReasons: [
+        'authorization=[REDACTED]',
+        'fallback okay',
+        '[REDACTED]',
+      ],
+      metadata: {
+        totalLookups: 3,
+        successfulLookups: 2,
+        degradedLookups: 1,
+        failureCounts: { 'rate-limited': 1 },
+        fallbackReasons: ['Bearer [REDACTED]'],
+      },
+    });
+    expect(JSON.stringify(diagnostics)).not.toContain('super-secret');
+    expect(JSON.stringify(diagnostics)).not.toContain('never persist');
+    expect(JSON.stringify(diagnostics)).not.toContain('ghp_123456789');
+  });
+
+  test('parses JSON reports with both release and no-changes CLI output formats', () => {
+    const report = JSON.stringify({ outcome: { kind: 'no-changes' } });
+    const noChangesOutput = `==== DRY RUN (no PR) ====\n${report}\n`;
+    const releaseOutput = `==== DRY RUN (no PR) ====\n${report}\n\n# Changelog\n`;
+
+    expect(parseDryRunJsonDiagnostics(noChangesOutput)).toEqual({
+      status: 'parsed',
+      report: { outcome: { kind: 'no-changes' } },
+    });
+    expect(parseDryRunJsonDiagnostics(releaseOutput)).toEqual({
+      status: 'parsed',
+      report: { outcome: { kind: 'no-changes' } },
+    });
+  });
+
+  test('marks malformed or missing JSON diagnostics instead of hiding them', () => {
+    const malformed = sanitizeRunDiagnostics(
+      parseDryRunJsonDiagnostics('==== DRY RUN (no PR) ====\n{"metadata":'),
+    );
+    const missing = sanitizeRunDiagnostics(
+      parseDryRunJsonDiagnostics('==== DRY RUN (no PR) ====\nnot-json\n'),
+    );
+
+    expect(malformed).toMatchObject({
+      diagnosticsParseStatus: 'malformed',
+      diagnosticsFallback:
+        'JSON diagnostic report ended before its object closed',
+    });
+    expect(missing).toMatchObject({
+      diagnosticsParseStatus: 'malformed',
+      diagnosticsFallback:
+        'JSON diagnostic report did not follow the dry-run header',
+    });
+  });
+
+  test('determinism artifacts use the same normalized Markdown as the gate', () => {
+    const rawFirst = 'CLI prefix\r\n# Changelog\r\n- same  \r\n';
+    const rawSecond = 'CLI prefix\n# Changelog\n- same\n';
+    const firstMarkdown = extractChangelogMarkdown(rawFirst);
+    const secondMarkdown = extractChangelogMarkdown(rawSecond);
+    const compared = compareDeterminismRuns(
+      new Map([
+        ['all', [firstMarkdown, secondMarkdown]],
+        ['user', ['# Changelog', '# Changelog']],
+      ]),
+      2,
+    );
+
+    expect(firstMarkdown).toBe('# Changelog\n- same');
+    expect(secondMarkdown).toBe(firstMarkdown);
+    expect(compared.matched).toBe(true);
+    expect(
+      createDeterminismFailureArtifacts(
+        'case-a',
+        new Map([
+          ['all', [firstMarkdown, secondMarkdown]],
+          ['user', ['# Changelog', '# Changelog']],
+        ]),
+        new Map(),
+        2,
+      ),
+    ).toEqual([]);
+  });
+
+  test('diff preserves exact differences in the compared Markdown strings', () => {
+    expect(createExactTextDiff('line\r\n', 'line\n')).toContain(
+      '-"\\r"',
+    );
+    expect(createExactTextDiff('line\r\n', 'line\n')).toContain(
+      '+""',
+    );
   });
 });
 

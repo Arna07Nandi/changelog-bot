@@ -18,10 +18,20 @@ import {
   type RealRepoCaseScore,
   type RealRepoEvaluationCase,
 } from '@/evaluation/real-repo-evaluation.js';
+import type { MetadataLookupFailureReason } from '@/types/github.js';
+import { isArray, isNumber, isRecord, isString } from '@/utils/is.js';
 
 const DEFAULT_OUTPUT_DIRECTORY = path.join('evaluations', 'reports');
 const DEFAULT_CACHE_DIRECTORY = path.join('evaluations', 'real-repo', '.cache');
 const AUDIENCES = ['all', 'user'] as const;
+const DRY_RUN_REPORT_HEADER = '==== DRY RUN (no PR) ====';
+const MAX_DIAGNOSTIC_REASON_COUNT = 20;
+const MAX_DIAGNOSTIC_REASON_LENGTH = 1000;
+const MIN_CREDENTIAL_TOKEN_SUFFIX_LENGTH = 20;
+const CREDENTIAL_LIKE_TOKEN_PATTERN = new RegExp(
+  `\\b(?:gh[pousr]_[A-Za-z0-9_]{${MIN_CREDENTIAL_TOKEN_SUFFIX_LENGTH},}|github_pat_[A-Za-z0-9_]{${MIN_CREDENTIAL_TOKEN_SUFFIX_LENGTH},})\\b`,
+  'g',
+);
 
 type RunnerOptions = {
   caseIds?: string[];
@@ -51,12 +61,277 @@ export type DeterminismCheckResult = {
   detail: string;
 };
 
+/** Whitelisted metadata fields retained with a determinism failure artifact. */
+export type SanitizedRunDiagnostics = {
+  diagnosticsParseStatus: 'parsed' | 'missing' | 'malformed';
+  diagnosticsFallback?: string;
+  fallbackReasons: string[];
+  metadata?: {
+    totalLookups: number;
+    successfulLookups: number;
+    degradedLookups: number;
+    failureCounts: Partial<Record<MetadataLookupFailureReason, number>>;
+    fallbackReasons: string[];
+  };
+};
+
+/** Parsed JSON report or an explicit indication that parsing failed. */
+export type DryRunDiagnosticsParseResult =
+  | { status: 'parsed'; report: unknown }
+  | { status: 'missing' | 'malformed'; fallbackReason: string };
+
+/** One complete run retained only when its audience fails determinism. */
+export type DeterminismFailureArtifact = {
+  caseId: string;
+  audience: 'all' | 'user';
+  runNumber: number;
+  /** Markdown extracted and normalized exactly as it is for release-gate comparison. */
+  markdown: string;
+  diagnostics: SanitizedRunDiagnostics;
+  /** Exact changed text against the first run for this audience. */
+  diffFromRun1?: string;
+};
+
 type CaseExecutionResult = {
   score: RealRepoCaseScore;
   limitations: string[];
   commands: string[];
   determinism: DeterminismCheckResult;
+  determinismArtifacts?: DeterminismFailureArtifact[];
 };
+
+const METADATA_FAILURE_REASONS: MetadataLookupFailureReason[] = [
+  'not-found',
+  'unauthenticated',
+  'rate-limited',
+  'invalid-response',
+  'network-error',
+];
+
+function sanitizeDiagnosticText(value: unknown): string {
+  if (!isString(value)) return '';
+  return value
+    .replace(CREDENTIAL_LIKE_TOKEN_PATTERN, '[REDACTED]')
+    .replace(/\bBearer\s+\S+/gi, 'Bearer [REDACTED]')
+    .replace(/\b(password|token|api[_-]?key|authorization)\s*[:=]\s*[^\s,;]+/gi, '$1=[REDACTED]')
+    .slice(0, MAX_DIAGNOSTIC_REASON_LENGTH);
+}
+
+function asRecord(value: unknown): Record<string, unknown> | undefined {
+  return isRecord(value) && !isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+}
+
+function sanitizeReasonList(value: unknown): string[] {
+  if (!isArray(value)) return [];
+  return value
+    .slice(0, MAX_DIAGNOSTIC_REASON_COUNT)
+    .map(sanitizeDiagnosticText)
+    .filter(Boolean);
+}
+
+/**
+ * Keep only the allowlisted dry-run diagnostic fields used by evaluator reports.
+ * @param report Parsed dry-run JSON report.
+ * @returns Sanitized fallback and metadata diagnostics.
+ */
+export function sanitizeRunDiagnostics(
+  parseResult: DryRunDiagnosticsParseResult,
+): SanitizedRunDiagnostics {
+  if (parseResult.status !== 'parsed') {
+    return {
+      diagnosticsParseStatus: parseResult.status,
+      diagnosticsFallback: parseResult.fallbackReason,
+      fallbackReasons: [],
+    };
+  }
+  const report = parseResult.report;
+  const record = asRecord(report);
+  if (!record) {
+    return {
+      diagnosticsParseStatus: 'malformed',
+      diagnosticsFallback: 'JSON diagnostic report was not an object',
+      fallbackReasons: [],
+    };
+  }
+  const sourceMetadata = asRecord(record.metadata);
+
+  if (!sourceMetadata) {
+    return {
+      diagnosticsParseStatus: 'parsed',
+      fallbackReasons: sanitizeReasonList(record.fallbackReasons),
+    };
+  }
+
+  const sourceFailureCounts = asRecord(sourceMetadata.failureCounts) ?? {};
+  const failureCounts: Partial<Record<MetadataLookupFailureReason, number>> = {};
+  for (const reason of METADATA_FAILURE_REASONS) {
+    const count = sourceFailureCounts[reason];
+    if (isNumber(count) && Number.isFinite(count)) {
+      failureCounts[reason] = count;
+    }
+  }
+  const count = (value: unknown): number =>
+    isNumber(value) && Number.isFinite(value) ? value : 0;
+
+  return {
+    diagnosticsParseStatus: 'parsed',
+    fallbackReasons: sanitizeReasonList(record.fallbackReasons),
+    metadata: {
+      totalLookups: count(sourceMetadata.totalLookups),
+      successfulLookups: count(sourceMetadata.successfulLookups),
+      degradedLookups: count(sourceMetadata.degradedLookups),
+      failureCounts,
+      fallbackReasons: sanitizeReasonList(sourceMetadata.fallbackReasons),
+    },
+  };
+}
+
+/**
+ * Extract the JSON object emitted after the CLI's dry-run header.
+ * @param stdout Complete CLI stdout.
+ * @returns Parsed report or an explicit missing/malformed result.
+ */
+export function parseDryRunJsonDiagnostics(
+  stdout: string,
+): DryRunDiagnosticsParseResult {
+  const headerIndex = stdout.indexOf(DRY_RUN_REPORT_HEADER);
+  if (headerIndex < 0) {
+    return {
+      status: 'missing',
+      fallbackReason: 'Dry-run JSON report header was not found',
+    };
+  }
+  const start =
+    stdout.indexOf('\n', headerIndex + DRY_RUN_REPORT_HEADER.length) + 1;
+  if (start === 0 || stdout[start] !== '{') {
+    return {
+      status: 'malformed',
+      fallbackReason: 'JSON diagnostic report did not follow the dry-run header',
+    };
+  }
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  for (let index = start; index < stdout.length; index += 1) {
+    const character = stdout[index];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (character === '\\') escaped = true;
+      else if (character === '"') inString = false;
+      continue;
+    }
+    if (character === '"') inString = true;
+    else if (character === '{') depth += 1;
+    else if (character === '}') {
+      depth -= 1;
+      if (depth === 0) {
+        try {
+          return {
+            status: 'parsed',
+            report: JSON.parse(stdout.slice(start, index + 1)) as unknown,
+          };
+        } catch {
+          return {
+            status: 'malformed',
+            fallbackReason: 'JSON diagnostic report could not be parsed',
+          };
+        }
+      }
+    }
+  }
+  return {
+    status: 'malformed',
+    fallbackReason: 'JSON diagnostic report ended before its object closed',
+  };
+}
+
+/**
+ * Create an exact diff of the Markdown strings compared by the release gate.
+ *
+ * These strings have already passed through `extractChangelogMarkdown`, which
+ * normalizes CRLF to LF and trims trailing whitespace. This diff preserves all
+ * differences in that compared representation; it is not a raw-stdout diff.
+ * @param baseline First run's Markdown.
+ * @param compared Later run's Markdown.
+ * @returns Exact changed span represented as JSON strings.
+ */
+export function createExactTextDiff(
+  baseline: string,
+  compared: string,
+): string {
+  let prefixLength = 0;
+  while (
+    prefixLength < baseline.length &&
+    prefixLength < compared.length &&
+    baseline[prefixLength] === compared[prefixLength]
+  ) {
+    prefixLength += 1;
+  }
+  let suffixLength = 0;
+  while (
+    suffixLength < baseline.length - prefixLength &&
+    suffixLength < compared.length - prefixLength &&
+    baseline[baseline.length - suffixLength - 1] ===
+      compared[compared.length - suffixLength - 1]
+  ) {
+    suffixLength += 1;
+  }
+  const baselineEnd = baseline.length - suffixLength;
+  const comparedEnd = compared.length - suffixLength;
+  return [
+    '--- run 1',
+    '+++ compared run',
+    `@@ UTF-16 offsets ${prefixLength}..${baselineEnd} / ${prefixLength}..${comparedEnd} @@`,
+    `-${JSON.stringify(baseline.slice(prefixLength, baselineEnd))}`,
+    `+${JSON.stringify(compared.slice(prefixLength, comparedEnd))}`,
+  ].join('\n');
+}
+
+/**
+ * Retain artifacts only for audiences whose exact Markdown differs by run.
+ * @param caseId Evaluation case identifier.
+ * @param markdownByAudience Complete ordered Markdown captures.
+ * @param diagnosticsByAudience Sanitized ordered diagnostics captures.
+ * @param runsRequested Expected number of captures per audience.
+ * @returns Failure artifacts for mismatching audiences, otherwise an empty list.
+ */
+export function createDeterminismFailureArtifacts(
+  caseId: string,
+  markdownByAudience: ReadonlyMap<'all' | 'user', readonly string[]>,
+  diagnosticsByAudience: ReadonlyMap<
+    'all' | 'user',
+    readonly SanitizedRunDiagnostics[]
+  >,
+  runsRequested: number,
+): DeterminismFailureArtifact[] {
+  const artifacts: DeterminismFailureArtifact[] = [];
+  for (const audience of AUDIENCES) {
+    const markdownRuns = markdownByAudience.get(audience) ?? [];
+    if (
+      markdownRuns.length !== runsRequested ||
+      markdownRuns.every((markdown) => markdown === markdownRuns[0])
+    ) {
+      continue;
+    }
+    const diagnosticsRuns = diagnosticsByAudience.get(audience) ?? [];
+    markdownRuns.forEach((markdown, index) => {
+      const runNumber = index + 1;
+      artifacts.push({
+        caseId,
+        audience,
+        runNumber,
+        markdown,
+        diagnostics: diagnosticsRuns[index] ?? { fallbackReasons: [] },
+        ...(index > 0 && markdown !== markdownRuns[0]
+          ? { diffFromRun1: createExactTextDiff(markdownRuns[0], markdown) }
+          : {}),
+      });
+    });
+  }
+  return artifacts;
+}
 
 /** Summary fields required to choose a process exit code. */
 export type RealRepoEvalExitSummary = {
@@ -396,6 +671,7 @@ function buildCliArgs(params: {
     '--audience',
     params.audience,
     '--dry-run',
+    '--dry-run-json-report',
   ];
   if (params.releaseBody !== undefined) {
     cliArgs.push('--release-body', params.releaseBody);
@@ -414,7 +690,7 @@ export function runChangelogDryRun(params: {
   repoPath: string;
   audience: 'all' | 'user';
   releaseBody?: string;
-}): { stdout: string; command: string } {
+}): { stdout: string; command: string; diagnostics: SanitizedRunDiagnostics } {
   const tempDirectory = fs.mkdtempSync(
     path.join(os.tmpdir(), 'real-repo-eval-'),
   );
@@ -450,7 +726,11 @@ export function runChangelogDryRun(params: {
         stdio: ['ignore', 'pipe', 'pipe'],
       },
     );
-    return { stdout, command };
+    return {
+      stdout,
+      command,
+      diagnostics: sanitizeRunDiagnostics(parseDryRunJsonDiagnostics(stdout)),
+    };
   } finally {
     fs.rmSync(tempDirectory, { recursive: true, force: true });
   }
@@ -513,13 +793,20 @@ export function executeRealRepoCase(
     ['all', []],
     ['user', []],
   ]);
+  const diagnosticsByAudience = new Map<
+    'all' | 'user',
+    SanitizedRunDiagnostics[]
+  >([
+    ['all', []],
+    ['user', []],
+  ]);
   const audienceScores: AudienceRunScore[] = [];
 
   // WHY: Execute exactly N runs per audience. Score the first run; later runs
   // exist only for determinism comparison so reports can cite the true count.
   for (let runIndex = 0; runIndex < runsRequested; runIndex += 1) {
     for (const audience of AUDIENCES) {
-      const { stdout, command } = runChangelogDryRun({
+      const { stdout, command, diagnostics } = runChangelogDryRun({
         options,
         evaluationCase,
         repoPath,
@@ -529,6 +816,7 @@ export function executeRealRepoCase(
       commands.push(command);
       const parsed = parseDryRunStdout(stdout);
       markdownByAudience.get(audience)?.push(parsed.markdown);
+      diagnosticsByAudience.get(audience)?.push(diagnostics);
       if (runIndex === 0) {
         audienceScores.push({
           audience,
@@ -540,8 +828,17 @@ export function executeRealRepoCase(
   }
 
   const determinism = compareDeterminismRuns(markdownByAudience, runsRequested);
+  const determinismArtifacts: DeterminismFailureArtifact[] = [];
   if (determinism.checked && determinism.matched === false) {
     limitations.push(determinism.detail);
+    determinismArtifacts.push(
+      ...createDeterminismFailureArtifacts(
+        evaluationCase.id,
+        markdownByAudience,
+        diagnosticsByAudience,
+        runsRequested,
+      ),
+    );
   }
 
   const score = scoreRealRepoCase(evaluationCase, audienceScores);
@@ -553,6 +850,7 @@ export function executeRealRepoCase(
     limitations,
     commands,
     determinism,
+    ...(determinismArtifacts.length ? { determinismArtifacts } : {}),
   };
 }
 
@@ -709,6 +1007,9 @@ export async function main(argv: string[] = process.argv): Promise<number> {
       semanticClassification: result.score.semanticClassification,
       limitations: result.score.limitations,
       determinism: result.determinism,
+      ...(result.determinismArtifacts?.length
+        ? { determinismArtifacts: result.determinismArtifacts }
+        : {}),
       commands: result.commands,
       audiences: result.score.audiences.map((audienceScore) => ({
         audience: audienceScore.audience,
