@@ -3,6 +3,7 @@ import { CodeBlock } from '@/components/code/code-block';
 import { CopyButton } from '@/components/code/copy-button';
 import { DocsShell } from '@/components/docs-shell';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { CONFIG_SCHEMA_URL, DOCUMENTATION_VERSION } from '@/lib/versions';
 
 export const metadata: Metadata = {
   title: 'Configuration | changelog-bot docs',
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
 };
 
 const configExample = `{
-  "$schema": "https://raw.githubusercontent.com/necoz-oss/changelog-bot/v1.0.0/public/config.schema.json",
+  "$schema": "${CONFIG_SCHEMA_URL}",
   "changelogPath": "CHANGELOG.md",
   "provider": "openai",
   "language": "en",
@@ -128,13 +129,6 @@ const optionGroups: { id: string; title: string; rows: OptionRow[] }[] = [
         description: 'Choose which changes to emphasize for readers.',
         values: '`all`, `user`',
         defaultValue: '`all`',
-      },
-      {
-        name: 'includeReleaseAutomation',
-        description:
-          'Include automated changelog-generation and version-bump pull requests, which are filtered out by default.',
-        values: '`true`, `false`',
-        defaultValue: '`false`',
       },
       {
         name: 'noAi',
@@ -290,12 +284,8 @@ const mappings = [
   ],
   ['--output', 'output', 'output', 'output'],
   ['--audience', 'audience', 'audience', 'audience'],
-  [
-    '--include-release-automation',
-    'includeReleaseAutomation',
-    'include-release-automation',
-    'include_release_automation',
-  ],
+  ['—', '—', 'npm-version', 'npm_version'],
+  ['—', '—', 'minimum-package-age-days', 'minimum_package_age_days'],
   [
     '--heading-link-style',
     'headingLinkStyle',
@@ -467,7 +457,8 @@ export default function ConfigurationPage() {
         <p className='config-callout'>
           Set <code>--config path/to/config.json</code> to use a custom path.
           For editor validation and completions, keep the <code>$schema</code>{' '}
-          property and use the schema published with <code>v1.0.0</code>.
+          property and use the schema published with{' '}
+          <code>{DOCUMENTATION_VERSION}</code>.
         </p>
         <p className='config-callout'>
           <strong>Precedence:</strong> CLI flags override the config file, and
@@ -574,6 +565,13 @@ export default function ConfigurationPage() {
           workflow maps <code>secrets.REPO_TOKEN</code> to the CLI&apos;s{' '}
           <code>GITHUB_TOKEN</code>. For stdout output, the composite Action
           exposes <code>release-notes</code>.
+        </p>
+        <p className='config-callout'>
+          <code>npm-version</code> / <code>npm_version</code> and{' '}
+          <code>minimum-package-age-days</code> /{' '}
+          <code>minimum_package_age_days</code> configure Action package
+          resolution only. The package version defaults to the Action ref&apos;s
+          major line; the minimum package age defaults to <code>0</code> days.
         </p>
       </section>
 

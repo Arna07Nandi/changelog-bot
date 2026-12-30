@@ -4,6 +4,7 @@ import { CodeBlock } from '@/components/code/code-block';
 import { CopyButton } from '@/components/code/copy-button';
 import { DocsShell } from '@/components/docs-shell';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { CLI_VERSION } from '@/lib/versions';
 
 export const metadata: Metadata = {
   title: 'Usage | changelog-bot docs',
@@ -12,7 +13,7 @@ export const metadata: Metadata = {
 };
 
 const previewCommand = [
-  'pnpm dlx @nyaomaru/changelog-bot@0.14.1 \\',
+  `pnpm dlx @nyaomaru/changelog-bot@${CLI_VERSION} \\`,
   '  --release-tag HEAD \\',
   '  --release-name 1.2.0 \\',
   '  --no-ai \\',
@@ -25,7 +26,7 @@ const destinationCommands = [
     description:
       'Create a reviewable changelog PR. This is the default output.',
     code: [
-      'pnpm dlx @nyaomaru/changelog-bot@0.14.1 \\',
+      `pnpm dlx @nyaomaru/changelog-bot@${CLI_VERSION} \\`,
       '  --release-tag HEAD \\',
       '  --release-name 1.2.0',
     ].join('\n'),
@@ -34,7 +35,7 @@ const destinationCommands = [
     title: 'File',
     description: 'Write the generated entry directly to CHANGELOG.md.',
     code: [
-      'pnpm dlx @nyaomaru/changelog-bot@0.14.1 \\',
+      `pnpm dlx @nyaomaru/changelog-bot@${CLI_VERSION} \\`,
       '  --release-tag HEAD \\',
       '  --release-name 1.2.0 \\',
       '  --output file',
@@ -45,7 +46,7 @@ const destinationCommands = [
     description:
       'Print only the new release section for another tool to consume.',
     code: [
-      'pnpm dlx @nyaomaru/changelog-bot@0.14.1 \\',
+      `pnpm dlx @nyaomaru/changelog-bot@${CLI_VERSION} \\`,
       '  --release-tag HEAD \\',
       '  --release-name 1.2.0 \\',
       '  --output stdout',
@@ -54,7 +55,7 @@ const destinationCommands = [
 ];
 
 const checkCommand = [
-  'pnpm dlx @nyaomaru/changelog-bot@0.14.1 \\',
+  `pnpm dlx @nyaomaru/changelog-bot@${CLI_VERSION} \\`,
   '  --release-tag HEAD \\',
   '  --release-name 1.2.0 \\',
   '  --check',

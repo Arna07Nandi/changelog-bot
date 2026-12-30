@@ -4,6 +4,11 @@ import { CodeBlock } from '@/components/code/code-block';
 import { CopyButton } from '@/components/code/copy-button';
 import { DocsShell } from '@/components/docs-shell';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  ACTION_VERSION,
+  CLI_VERSION,
+  DOCUMENTATION_VERSION,
+} from '@/lib/versions';
 
 export const metadata: Metadata = {
   title: 'AI & WHY | changelog-bot docs',
@@ -47,13 +52,13 @@ const providers = [
   code: [
     `export ${provider.keyVariable}="<your-api-key>"`,
     `export ${provider.modelVariable}="${provider.model}"`,
-    `pnpm dlx @nyaomaru/changelog-bot@0.14.1 \\`,
+    `pnpm dlx @nyaomaru/changelog-bot@${CLI_VERSION} \\`,
     `  --provider ${provider.identifier} --release-tag HEAD --release-name ${releaseName} --dry-run`,
   ].join('\n'),
 }));
 
 const whyCliExample = [
-  'pnpm dlx @nyaomaru/changelog-bot@0.14.1 \\',
+  `pnpm dlx @nyaomaru/changelog-bot@${CLI_VERSION} \\`,
   '  --provider openai \\',
   '  --release-tag HEAD \\',
   `  --release-name ${releaseName} \\`,
@@ -63,9 +68,9 @@ const whyCliExample = [
 ].join('\n');
 
 const whyActionExample = [
-  '- uses: necoz-oss/changelog-bot@v0.14.1',
+  `- uses: necoz-oss/changelog-bot@v${ACTION_VERSION}`,
   '  with:',
-  '    npm-version: 0.14.1',
+  `    npm-version: ${CLI_VERSION}`,
   '    provider: openai',
   '    why: "true"',
   '    why-confidence: medium',
@@ -76,7 +81,7 @@ const whyActionExample = [
 const jevExample = [
   'export OPENAI_API_KEY="<your-openai-api-key>"',
   'export TYPESAFE_API_KEY="<your-typesafe-api-key>"',
-  'pnpm dlx @nyaomaru/changelog-bot@0.14.1 \\',
+  `pnpm dlx @nyaomaru/changelog-bot@${CLI_VERSION} \\`,
   '  --provider openai \\',
   '  --why --why-engine jev \\',
   '  --release-tag HEAD --release-name 1.2.0 --dry-run',
@@ -97,9 +102,9 @@ const actionWorkflow = [
   '      - uses: actions/checkout@v4',
   '        with:',
   '          fetch-depth: 0',
-  '      - uses: necoz-oss/changelog-bot@v0.14.1',
+  `      - uses: necoz-oss/changelog-bot@v${ACTION_VERSION}`,
   '        with:',
-  '          npm-version: 0.14.1',
+  `          npm-version: ${CLI_VERSION}`,
   '          release-tag: ${{ github.event.release.tag_name }}',
   '          release-name: ${{ github.event.release.tag_name }}',
   '          provider: openai',
@@ -128,8 +133,8 @@ function ProviderCard({
           Provider <code>{identifier}</code> · key <code>{keyVariable}</code>
         </p>
         <p>
-          Model setting <code>{modelVariable}</code>; v0.14.1 default is{' '}
-          <code>{model}</code>.
+          Model setting <code>{modelVariable}</code>; {DOCUMENTATION_VERSION}{' '}
+          default is <code>{model}</code>.
         </p>
         <Card className='ai-provider-script-card'>
           <CardContent className='p-0'>

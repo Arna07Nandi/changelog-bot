@@ -1,8 +1,9 @@
 import { DocsShell } from '@/components/docs-shell';
 import { CodeTabs } from '@/components/code/code-tabs';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { ACTION_VERSION, CLI_VERSION } from '@/lib/versions';
 
-const cliExample = `pnpm dlx @nyaomaru/changelog-bot@0.14.1 \\
+const cliExample = `pnpm dlx @nyaomaru/changelog-bot@${CLI_VERSION} \\
   --release-tag HEAD \\
   --release-name 0.14.2-preview \\
   --no-ai \\
@@ -20,11 +21,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: necoz-oss/changelog-bot@v0.14.1
+      - uses: necoz-oss/changelog-bot@v${ACTION_VERSION}
         with:
           release-tag: HEAD
           release-name: 0.14.2-preview
-          npm-version: 0.14.1
+          npm-version: ${CLI_VERSION}
           no-ai: 'true'
           dry-run: 'true'`;
 

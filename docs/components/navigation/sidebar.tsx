@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { DOCUMENTATION_VERSION } from '@/lib/versions';
 
 type SidebarProps = {
   open: boolean;
@@ -56,7 +57,7 @@ export function Sidebar({ open, currentPage, onNavigate }: SidebarProps) {
       <div className='sidebar-footer'>
         <span className='status-dot' />
         <span>changelog-bot</span>
-        <span className='version'>v0.14.1</span>
+        <span className='version'>{DOCUMENTATION_VERSION}</span>
       </div>
     </aside>
   );

@@ -4,6 +4,7 @@ import { CodeTabs } from '@/components/code/code-tabs';
 import { CopyButton } from '@/components/code/copy-button';
 import { DocsShell } from '@/components/docs-shell';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { ACTION_VERSION, CLI_VERSION } from '@/lib/versions';
 
 export const metadata: Metadata = {
   title: 'Setup | changelog-bot docs',
@@ -17,7 +18,7 @@ const cliExamples = [
     label: 'pnpm',
     language: 'bash',
     code: [
-      'pnpm add --save-dev @nyaomaru/changelog-bot@0.14.1',
+      `pnpm add --save-dev @nyaomaru/changelog-bot@${CLI_VERSION}`,
       'pnpm exec changelog-bot --release-tag HEAD --release-name 0.14.2-preview --no-ai --dry-run',
     ].join('\n'),
     copy: { ariaLabel: 'Copy pnpm CLI example' },
@@ -27,7 +28,7 @@ const cliExamples = [
     label: 'npm',
     language: 'bash',
     code: [
-      'npm install --save-dev @nyaomaru/changelog-bot@0.14.1',
+      `npm install --save-dev @nyaomaru/changelog-bot@${CLI_VERSION}`,
       'npm exec -- changelog-bot --release-tag HEAD --release-name 0.14.2-preview --no-ai --dry-run',
     ].join('\n'),
     copy: { ariaLabel: 'Copy npm CLI example' },
@@ -37,7 +38,7 @@ const cliExamples = [
     label: 'bun',
     language: 'bash',
     code: [
-      'bun add --dev @nyaomaru/changelog-bot@0.14.1',
+      `bun add --dev @nyaomaru/changelog-bot@${CLI_VERSION}`,
       'bun run changelog-bot --release-tag HEAD --release-name 0.14.2-preview --no-ai --dry-run',
     ].join('\n'),
     copy: { ariaLabel: 'Copy bun CLI example' },
@@ -47,7 +48,7 @@ const cliExamples = [
     label: 'yarn',
     language: 'bash',
     code: [
-      'yarn add --dev @nyaomaru/changelog-bot@0.14.1',
+      `yarn add --dev @nyaomaru/changelog-bot@${CLI_VERSION}`,
       'yarn run changelog-bot --release-tag HEAD --release-name 0.14.2-preview --no-ai --dry-run',
     ].join('\n'),
     copy: { ariaLabel: 'Copy yarn CLI example' },
@@ -69,11 +70,11 @@ const actionWorkflow = [
   '      - uses: actions/checkout@v4',
   '        with:',
   '          fetch-depth: 0',
-  '      - uses: necoz-oss/changelog-bot@v0.14.1',
+  `      - uses: necoz-oss/changelog-bot@v${ACTION_VERSION}`,
   '        with:',
   '          release-tag: ${{ github.event.release.tag_name }}',
   '          release-name: ${{ github.event.release.tag_name }}',
-  '          npm-version: 0.14.1',
+  `          npm-version: ${CLI_VERSION}`,
   '        env:',
   '          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}',
 ].join('\n');
@@ -85,14 +86,14 @@ const reusableWorkflow = [
   '    types: [published]',
   'jobs:',
   '  changelog:',
-  '    uses: necoz-oss/changelog-bot/.github/workflows/changelog.yaml@v0.14.1',
+  `    uses: necoz-oss/changelog-bot/.github/workflows/changelog.yaml@v${ACTION_VERSION}`,
   '    permissions:',
   '      contents: write',
   '      pull-requests: write',
   '    with:',
   '      release_tag: ${{ github.event.release.tag_name }}',
   '      release_name: ${{ github.event.release.tag_name }}',
-  '      npm_version: 0.14.1',
+  `      npm_version: ${CLI_VERSION}`,
   '    secrets:',
   '      REPO_TOKEN: ${{ secrets.GITHUB_TOKEN }}',
 ].join('\n');
