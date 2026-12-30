@@ -31,7 +31,7 @@ The command prints the proposed `CHANGELOG.md`. Use `--output file` to write loc
 ## What it does
 
 - Builds release entries from Git history, PR titles, and GitHub release notes, with compare links and duplicate-version checks.
-- Supports `all` and `user` audiences, configurable output destinations, and optional OpenAI, Anthropic, Gemini, or xAI generation.
+- Supports `all` and `user` audiences, configurable output destinations, and optional OpenAI, Anthropic, Gemini, or xAI generation. Proven automated changelog-generation and version-bump PRs are excluded by default. The `--include-release-automation` CLI flag, `include-release-automation` Action input, `include_release_automation` workflow input, or `includeReleaseAutomation` config key retains them for maintainer logs. The policy requires matching automation metadata, commit subjects, and release-only changed paths; missing or mixed evidence keeps the entry.
 - Runs as a CLI, composite GitHub Action, or reusable workflow. See [GitHub Actions](https://github.com/necoz-oss/changelog-bot/blob/main/GITHUB_ACTIONS.md).
 - Can add optional WHY notes from PR and issue evidence. WHY is best-effort and probabilistic: unsupported or unclear reasons should be omitted, but generated notes can still be wrong. Review them before publishing. The experimental Jev engine is documented in [WHY.md](https://github.com/necoz-oss/changelog-bot/blob/main/WHY.md).
 

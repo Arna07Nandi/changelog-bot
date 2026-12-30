@@ -692,12 +692,14 @@ describe('executeChangelogRun', () => {
     );
     expect(draft.assignments['pr:42:c2']).toBe('Fixed');
 
-    // Source commits properly recorded in excludedChanges
-    expect(draft.excludedChanges).toHaveLength(2);
+    // Source commits and the expanded PR parent remain explicitly accounted for.
+    expect(draft.excludedChanges).toHaveLength(3);
     expect(draft.excludedChanges[0].change.id).toBe('commit:sha1');
     expect(draft.excludedChanges[0].reason).toBe('collapsed-into-pr');
     expect(draft.excludedChanges[1].change.id).toBe('commit:sha2');
     expect(draft.excludedChanges[1].reason).toBe('collapsed-into-pr');
+    expect(draft.excludedChanges[2].change.id).toBe('pr:42');
+    expect(draft.excludedChanges[2].reason).toBe('collapsed-into-pr');
 
     // Pre-transform ledger accounting satisfies validateReleaseResult
     const initialOutcome = validateReleaseResult(draft);

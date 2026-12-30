@@ -20,6 +20,7 @@ import {
   classifyChangesDeterministically,
 } from '@/utils/deterministic-classification.js';
 import { buildPrUrl, resolvePrFromTitles } from '@/utils/llm-output-common.js';
+import { excludeReleaseAutomationChanges } from '@/utils/release-automation-filter.js';
 
 export type BuildReleaseDraftParams = {
   /** Target release version string without leading 'v'. */
@@ -42,6 +43,8 @@ export type BuildReleaseDraftParams = {
   fullChangelog?: string;
   /** Changed paths keyed by commit SHA, used only for title fallbacks. */
   changedFilesBySha?: Readonly<Record<string, readonly string[]>>;
+  /** Retain automated changelog-generation and version-bump PRs. */
+  includeReleaseAutomation?: boolean;
 };
 
 /**
@@ -115,6 +118,19 @@ export function buildReleaseDraft(
   }
 
   changes = deduplicateReleaseChangesByPullRequest(changes, excludedChanges);
+
+  if (!params.includeReleaseAutomation) {
+    changes = excludeReleaseAutomationChanges(
+      changes,
+      sourceChanges,
+      excludedChanges,
+      {
+        commits: commitList,
+        pullRequestsBySha,
+        changedFilesBySha: params.changedFilesBySha,
+      },
+    );
+  }
 
   // WHY: Sub-changes must be expanded after resolving PR numbers via titleToPr
   // and deduping at the PR level, so that any separate release-note items mapped

@@ -1,5 +1,11 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, test } from '@jest/globals';
 
+import {
+  acceptWhyNotes,
+  appendWhyPreview,
+} from '@/lib/why-extraction-notes.js';
+import { applyWhyNotesToSection } from '@/utils/why-targets.js';
 import type { PullRequestDetails } from '@/types/github.js';
 import type { WhyTarget } from '@/types/why.js';
 import { preprocessWhyPrBody } from '@/utils/why-preprocess.js';
@@ -23,6 +29,57 @@ function details(overrides: Partial<PullRequestDetails>): PullRequestDetails {
 }
 
 describe('why-preprocess', () => {
+  test.each([
+    {
+      prNumber: 629,
+      itemText: 'Coerce nullish and predicateToRefine results to boolean',
+      problem:
+        "These wrappers returned the inner callback's raw value when the null/undefined short-circuit did not decide the result. A callback typed as `boolean` but returning a truthy or falsy non-boolean at runtime (common for JavaScript callers, `any`-typed code, or `(value) => value && value.length`) leaked that value through a function typed as a type predicate.",
+      fix: [
+        'Wrap the callback call with `!!` in each of the five functions in `src/core/nullish.ts` and in `predicateToRefine` in `src/core/predicate.ts`.',
+        'This matches `define` (`!!fn(value)`) and `and` (`!!(...)`).',
+      ].join(' '),
+      expectedProblem:
+        'leaked that value through a function typed as a type predicate',
+    },
+    {
+      prNumber: 630,
+      itemText: 'Accept cross-realm plain objects as fallback payloads',
+      problem:
+        "`isFallbackPayload` first calls `isPlainObject`, which accepts objects whose prototype is `null`, the current `Object.prototype`, or another realm's `Object.prototype`. It then ran a second check, `prototype !== null && prototype !== Object.prototype`, which compares against the current realm's `Object.prototype` only. That second check rejected every cross-realm plain object that `isPlainObject` had just accepted, so the fallback variant failed for payloads built in another context.",
+      fix: 'Replace the identity check in `isFallbackPayload` with a check that the prototype has no keys beyond those on the native `Object.prototype`.',
+      expectedProblem: 'rejected every cross-realm plain object',
+    },
+  ])(
+    'retains the long Problem rationale for is-kit PR #$prNumber',
+    ({ prNumber, itemText, problem, fix, expectedProblem }) => {
+      const result = preprocessWhyPrBody(
+        { ...target, prNumber, itemText },
+        details({
+          number: prNumber,
+          title: itemText,
+          body: [
+            '## Description',
+            '',
+            '**Problem**',
+            '',
+            problem,
+            '',
+            '**Fix**',
+            '',
+            fix,
+          ].join('\n'),
+        }),
+        { maxCharsPerPr: 800 },
+      );
+
+      expect(result.skippedReason).toBeUndefined();
+      expect(result.item?.trustScore).toBeGreaterThanOrEqual(7);
+      expect(result.item?.candidates.join('\n')).toContain(expectedProblem);
+      expect(result.item?.candidates.join('\n')).toContain(fix.slice(0, 40));
+    },
+  );
+
   test('builds a trusted candidate from explicit why evidence', () => {
     const result = preprocessWhyPrBody(
       target,
@@ -225,6 +282,85 @@ describe('why-preprocess', () => {
     expect(result.item?.candidates).toContain(
       'Adds retries because GitHub returns 502.',
     );
+  });
+
+  test('credits concrete failure evidence in Problem without requiring because or why', () => {
+    const result = preprocessWhyPrBody(
+      target,
+      details({
+        body: [
+          '## Problem',
+          '',
+          'The fallback rejected every cross-realm plain object accepted by the shared guard, so the documented fallback variant failed for valid payloads.',
+        ].join('\n'),
+      }),
+      { maxCharsPerPr: 800 },
+    );
+
+    expect(result.item?.trustScore).toBeGreaterThanOrEqual(7);
+    expect(result.item?.candidates.join('\n')).toContain(
+      'rejected every cross-realm plain object',
+    );
+  });
+
+  test('does not give a generic Problem implementation summary rationale credit', () => {
+    const genericProblem = preprocessWhyPrBody(
+      target,
+      details({
+        body: [
+          '## Problem',
+          '',
+          'This change adds support for faster payload handling and updates the parser configuration.',
+        ].join('\n'),
+      }),
+      { maxCharsPerPr: 800 },
+    );
+    const genericDescription = preprocessWhyPrBody(
+      target,
+      details({
+        body: [
+          '## Description',
+          '',
+          'This change adds support for faster payload handling and updates the parser configuration.',
+        ].join('\n'),
+      }),
+      { maxCharsPerPr: 800 },
+    );
+
+    expect(genericProblem.item?.trustScore).toBe(
+      (genericDescription.item?.trustScore ?? 0) + 2,
+    );
+  });
+
+  test('does not use a failure marker from an unrelated section as Problem rationale', () => {
+    const genericProblem = preprocessWhyPrBody(
+      target,
+      details({
+        body: [
+          '## Problem',
+          '',
+          'This change adds support for faster payload handling and updates the parser configuration.',
+          '',
+          '## Implementation',
+          '',
+          'The optional fallback failed in an unrelated benchmark experiment.',
+        ].join('\n'),
+      }),
+      { maxCharsPerPr: 800 },
+    );
+    const problemOnly = preprocessWhyPrBody(
+      target,
+      details({
+        body: [
+          '## Problem',
+          '',
+          'This change adds support for faster payload handling and updates the parser configuration.',
+        ].join('\n'),
+      }),
+      { maxCharsPerPr: 800 },
+    );
+
+    expect(genericProblem.item?.trustScore).toBe(problemOnly.item?.trustScore);
   });
 
   test('does not trust generic Description prose without rationale evidence', () => {
@@ -589,4 +725,61 @@ describe('why-preprocess', () => {
     );
     expect(result.item).toBeUndefined();
   });
+
+  // Original problem statements from necoz-oss/is-kit.
+  test.each([
+    {
+      prNumber: 636,
+      title: 'fix(docs): use border token for default borders',
+      rationale:
+        '`*, *::before, *::after { border-color: rgb(var(--primary)); }` forced every default border to `--primary`, so editing `--border` had no effect.',
+    },
+    {
+      prNumber: 638,
+      title: 'refactor(docs): remove unused label, card parts and dark theme',
+      rationale:
+        'Several shadcn-generated pieces were never used. They add maintenance surface, a dependency, and a second set of colour tokens that can drift from `:root`.',
+    },
+  ])(
+    'preserves the rationale from is-kit #$prNumber through rendering',
+    ({ prNumber, title, rationale }) => {
+      const url = `https://github.com/necoz-oss/is-kit/pull/${prNumber}`;
+      const { item } = preprocessWhyPrBody(
+        { ...target, prNumber, itemText: title },
+        details({
+          number: prNumber,
+          title,
+          url,
+          body: readFileSync(
+            new URL(`../fixtures/why/is-kit-${prNumber}.md`, import.meta.url),
+            'utf8',
+          ),
+        }),
+        { maxCharsPerPr: 800 },
+      );
+      expect(item?.candidates).toContain(rationale);
+      if (!item) throw new Error('Missing WHY candidate');
+      expect(item.trustScore).toBeGreaterThanOrEqual(7);
+
+      const why = rationale;
+      const { notes } = acceptWhyNotes(
+        { items: [{ prNumber, why, confidence: 'high' }] },
+        [item],
+        'medium',
+      );
+      expect(notes[0]?.why).toBe(rationale);
+      const section = `## [1.0.0] - 2026-06-14\n\n### Fixed\n\n- ${title} [#${prNumber}](${url}) by @alice`;
+      expect(
+        applyWhyNotesToSection(
+          section,
+          new Map([[prNumber, notes[0]]]),
+          'Why',
+          { owner: 'necoz-oss', repo: 'is-kit' },
+        ),
+      ).toContain(rationale);
+      expect(appendWhyPreview('Release notes', notes, 'Why')).toContain(
+        `- #${prNumber}: Why: ${rationale}`,
+      );
+    },
+  );
 });

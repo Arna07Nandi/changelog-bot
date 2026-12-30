@@ -51,6 +51,7 @@ describe('cli-args', () => {
     expect(out.whyConfidence).toBe(DEFAULT_WHY_CONFIDENCE);
     expect(out.whyLabel).toBe(DEFAULT_WHY_LABEL);
     expect(out.audience).toBe('all');
+    expect(out.includeReleaseAutomation).toBe(false);
     expect(out.headingLinkStyle).toBe('reference');
     expect(out.fullChangelog).toBe(true);
   });
@@ -127,6 +128,15 @@ describe('cli-args', () => {
     const out = await parseCliArgs(['node', 'cli', '--audience', audience]);
 
     expect(out.audience).toBe(audience);
+  });
+
+  test.each([
+    ['--include-release-automation', true],
+    ['--no-include-release-automation', false],
+  ])('parses %s as %s', async (flag, expected) => {
+    const out = await parseCliArgs(['node', 'cli', flag]);
+
+    expect(out.includeReleaseAutomation).toBe(expected);
   });
 
   test('resolves comparison link settings from JSON and lets CLI values override them', async () => {
@@ -286,6 +296,7 @@ describe('cli-args', () => {
           provider: PROVIDER_GEMINI,
           language: 'nl',
           audience: 'user',
+          includeReleaseAutomation: true,
           instructionsFile: '.github/changelog-instructions.md',
           dryRunJsonReport: true,
           noAi: true,
@@ -301,6 +312,7 @@ describe('cli-args', () => {
       expect(out.provider).toBe(PROVIDER_GEMINI);
       expect(out.language).toBe('nl');
       expect(out.audience).toBe('user');
+      expect(out.includeReleaseAutomation).toBe(true);
       expect(out.instructionsFile).toBe('.github/changelog-instructions.md');
       expect(out.dryRunJsonReport).toBe(true);
       expect(out.noAi).toBe(true);
@@ -367,6 +379,7 @@ describe('cli-args', () => {
           output: 'file',
           dryRun: true,
           noAi: true,
+          includeReleaseAutomation: true,
         }),
         'utf8',
       );
@@ -386,6 +399,7 @@ describe('cli-args', () => {
           '--output',
           'stdout',
           '--no-dry-run',
+          '--no-include-release-automation',
           '--ai',
         ],
         { cwd },
@@ -397,6 +411,27 @@ describe('cli-args', () => {
       expect(out.output).toBe('stdout');
       expect(out.dryRun).toBe(false);
       expect(out.noAi).toBe(false);
+      expect(out.includeReleaseAutomation).toBe(false);
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
+  });
+
+  test('lets --include-release-automation override a false config value', async () => {
+    const cwd = mkdtempSync(join(tmpdir(), 'changelog-bot-'));
+    try {
+      writeFileSync(
+        join(cwd, 'changelog-bot.config.json'),
+        JSON.stringify({ includeReleaseAutomation: false }),
+        'utf8',
+      );
+
+      const out = await parseCliArgs(
+        ['node', 'cli', '--include-release-automation'],
+        { cwd },
+      );
+
+      expect(out.includeReleaseAutomation).toBe(true);
     } finally {
       rmSync(cwd, { recursive: true, force: true });
     }

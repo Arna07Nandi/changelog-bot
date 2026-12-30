@@ -64,6 +64,8 @@ export type BuildChangelogLlmOutputParams = {
   failOnLlmError: boolean;
   /** Audience used to filter generated release changes. */
   audience?: Audience;
+  /** Retain automated changelog-generation and version-bump PRs. */
+  includeReleaseAutomation?: boolean;
 };
 
 /** Result payload for the changelog LLM output builder. */

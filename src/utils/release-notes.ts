@@ -3,6 +3,7 @@ import { FULL_CHANGELOG_RE } from '@/constants/release.js';
 import { ParsedReleaseSchema } from '@/schema/release.js';
 import type {
   ParsedRelease,
+  ReleaseChange,
   ReleaseItem,
   ReleaseSection,
 } from '@/types/release.js';
@@ -10,10 +11,13 @@ import {
   collectReleaseH2Sections,
   collectReleasePreamble,
   filterOutsideFencedCode,
+  getReleaseH2Heading,
+  markLinesOutsideFencedCode,
   type RawReleaseSection,
   withoutFencedCode,
 } from '@/utils/release-markdown.js';
 import { stripConventionalPrefix } from '@/utils/title-normalize.js';
+import { buildIdentifiedReleaseItems } from '@/utils/release-items.js';
 
 const AUTHOR_USERNAME_MATCH_INDEX = 1;
 const FULL_MATCH_INDEX = 0;
@@ -277,4 +281,72 @@ export function parseReleaseNotes(
   };
   const parsed = ParsedReleaseSchema.safeParse(candidate);
   return parsed.success ? parsed.data : candidate;
+}
+
+/**
+ * Remove release-note source entries identified by the exclusion ledger.
+ * @param body Original release notes Markdown.
+ * @param excludedChanges Source records marked for exclusion.
+ * @param repo Repository identity used to parse PR references.
+ * @returns Release notes with excluded source bullets removed and other text preserved.
+ */
+export function removeExcludedReleaseNoteSources(
+  body: string,
+  excludedChanges: readonly ReleaseChange[],
+  repo: RepoInfo,
+): string {
+  if (!excludedChanges.length || !body) return body;
+
+  const excludedSourceIds = new Set(excludedChanges.map((change) => change.id));
+  const excludedPrNumbers = new Set(
+    excludedChanges.flatMap((change) =>
+      change.pr === undefined ? [] : [change.pr],
+    ),
+  );
+
+  const chunks = body.split(/(\r\n|\n|\r)/);
+  const lines = chunks.filter((_, chunkIndex) => chunkIndex % 2 === 0);
+  const linesOutsideFences = markLinesOutsideFencedCode(lines);
+  const itemLineIndexes: number[] = [];
+  const items: ReleaseItem[] = [];
+  let inWhatsChanged = false;
+
+  for (const [lineIndex, line] of lines.entries()) {
+    if (!linesOutsideFences[lineIndex]) continue;
+    const heading = getReleaseH2Heading(line);
+    if (heading) {
+      inWhatsChanged = isWhatsChangedHeading(heading);
+      continue;
+    }
+    if (!inWhatsChanged || FULL_CHANGELOG_RE.test(line)) continue;
+
+    const item = parseReleaseLine(line, repo);
+    if (!item) continue;
+    itemLineIndexes.push(lineIndex);
+    items.push(item);
+  }
+
+  const identifiedItems = buildIdentifiedReleaseItems(items);
+  const excludedLineIndexes = new Set(
+    identifiedItems.flatMap((item, itemIndex) =>
+      excludedSourceIds.has(item.id) ||
+      (item.pr !== undefined && excludedPrNumbers.has(item.pr))
+        ? [itemLineIndexes[itemIndex]]
+        : [],
+    ),
+  );
+  if (!excludedLineIndexes.size) return body;
+
+  const filteredChunks: string[] = [];
+  for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
+    if (excludedLineIndexes.has(lineIndex)) {
+      // WHY: Drop the line delimiter with its source bullet so neighboring
+      // release context remains byte-for-byte unchanged.
+      continue;
+    }
+    filteredChunks.push(chunks[lineIndex * 2] ?? '');
+    const lineEnding = chunks[lineIndex * 2 + 1];
+    if (lineEnding) filteredChunks.push(lineEnding);
+  }
+  return filteredChunks.join('');
 }

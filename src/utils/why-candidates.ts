@@ -1,9 +1,13 @@
-import { MIN_WHY_CANDIDATE_LINE_LENGTH } from '@/constants/why.js';
+import {
+  MAX_WHY_CANDIDATE_LINE_LENGTH,
+  MIN_WHY_CANDIDATE_LINE_LENGTH,
+} from '@/constants/why.js';
 import {
   WHY_SECTION_ALIASES,
   type WhyCanonicalSectionName,
 } from '@/constants/why-section-aliases.js';
 import { escapeRegExp } from '@/utils/escape.js';
+import { hasSafeInlineMarkdown } from '@/utils/inline-markdown.js';
 import { isUndefined } from '@/utils/is.js';
 
 const TARGET_SECTION_LABEL_PATTERN = Array.from(WHY_SECTION_ALIASES.keys())
@@ -15,7 +19,7 @@ const TARGET_SECTION_LABEL_ONLY_RE = new RegExp(
   'iu',
 );
 const TARGET_INLINE_LABEL_RE = new RegExp(
-  `^\\s*(?:[-*]\\s+)?(?:\\*\\*|__)?(?<name>${TARGET_SECTION_LABEL_PATTERN})(?:\\*\\*|__)?\\s*[:：]\\s*(?<text>[^\\n]+)$`,
+  `^\\s*(?:[-*]\\s+)?(?:\\*\\*|__)?(?<name>${TARGET_SECTION_LABEL_PATTERN})(?:(?:[.!?。！？]?(?:\\*\\*|__)?)\\s*[:：]\\s*|[.!?。！？](?:\\*\\*|__)\\s+)(?<text>[^\\n]+)$`,
   'iu',
 );
 const TEMPLATE_LABEL_RE =
@@ -35,6 +39,13 @@ const CONTAINER_CANONICAL_SECTION_NAMES = new Set<WhyCanonicalSectionName>([
 ]);
 const PLACEHOLDER_LINE_RE =
   /^(?:n\/a|na|none|no response|not applicable|todo|tbd|please describe\b.*|please explain\b.*|describe the\b.*|add context\b.*|enter details\b.*|_+|-+|\.+)$/i;
+const SENTENCE_BOUNDARY_RE = /[.!?]["'”’)]*\s+(?=[A-Z0-9`"'([{])/g;
+const COMMON_SENTENCE_ABBREVIATION_RE =
+  /^(?:e\.g\.|i\.e\.|etc\.|vs\.|dr\.|mr\.|mrs\.|ms\.|prof\.|inc\.|no\.|approx\.)$/;
+const TECHNICAL_IDENTIFIER_END_RE =
+  /\b(?:v?\d+(?:\.\d+)+|[\w$]+(?:\.[\w$]+)+)$/;
+const QUALIFICATION_CONTINUATION_RE =
+  /^(?:although|but|except|however|instead|only|unless|whereas|which|while)\b/i;
 
 export type ExtractedSections = {
   /** Extracted text snippets from target sections. */
@@ -221,9 +232,68 @@ function cleanCandidateLine(line: string): string {
     .replace(/^\s*>\s?/, '')
     .replace(/^[-*]\s+/, '')
     .replace(/^\[[ xX]]\s+/, '')
-    .replace(/^`{1,3}|`{1,3}$/g, '')
-    .replace(/^[_*~]+|[_*~]+$/g, '')
     .trim();
+}
+
+/**
+ * Split long paragraphs only at sentence boundaries to keep complete evidence under the candidate limit.
+ * @param line Candidate paragraph after Markdown cleanup.
+ * @returns Complete sentence snippets; unsplittable long sentences stay intact for the caller to reject.
+ */
+function splitLongCandidateLine(line: string): string[] {
+  if (line.length <= MAX_WHY_CANDIDATE_LINE_LENGTH) return [line];
+  if (!hasSafeInlineMarkdown(line)) return [];
+
+  const sentences: string[] = [];
+  let sentenceStart = 0;
+  for (const match of line.matchAll(SENTENCE_BOUNDARY_RE)) {
+    const matchStart = match.index ?? 0;
+    const punctuationEndOffset = match[0].search(/\s/);
+    if (punctuationEndOffset < 0) continue;
+    const punctuationEnd = matchStart + punctuationEndOffset;
+    const beforeBoundary = line.slice(sentenceStart, punctuationEnd).trim();
+    const afterBoundary = line.slice(matchStart + match[0].length).trimStart();
+    if (
+      !beforeBoundary ||
+      !afterBoundary ||
+      isConservativeNonBoundary(beforeBoundary, afterBoundary)
+    ) {
+      continue;
+    }
+
+    // Both halves must remain complete Markdown. This rejects punctuation inside
+    // code spans, link labels/destinations, and emphasis that crosses the split.
+    const candidate = line.slice(sentenceStart, punctuationEnd).trim();
+    if (!hasSafeInlineMarkdown(candidate)) continue;
+    sentences.push(candidate);
+    sentenceStart = matchStart + match[0].length;
+  }
+
+  const finalSentence = line.slice(sentenceStart).trim();
+  if (!finalSentence || !hasSafeInlineMarkdown(finalSentence)) return [];
+  sentences.push(finalSentence);
+  if (
+    sentences.some(
+      (sentence) => sentence.length > MAX_WHY_CANDIDATE_LINE_LENGTH,
+    )
+  ) {
+    return [];
+  }
+  return sentences;
+}
+
+function isConservativeNonBoundary(before: string, after: string): boolean {
+  const finalToken = before.match(/(?:[\p{L}]+\.){1,4}$/u)?.[0]?.toLowerCase();
+  if (finalToken && COMMON_SENTENCE_ABBREVIATION_RE.test(finalToken)) {
+    return true;
+  }
+  if (/\b(?:[A-Z]\.){1,3}$/.test(before)) return true;
+  if (TECHNICAL_IDENTIFIER_END_RE.test(before)) {
+    return true;
+  }
+  // Keep a qualification with the sentence it qualifies rather than presenting
+  // it as independent evidence after splitting.
+  return QUALIFICATION_CONTINUATION_RE.test(after);
 }
 
 function isPlaceholderLine(line: string): boolean {
@@ -302,13 +372,20 @@ export function buildWhyCandidateSnippets(
       cleanedLines.push(line);
     }
     for (const line of cleanedLines) {
-      const compactLine = line.replace(/\s+/g, ' ').trim();
-      if (compactLine.length < MIN_WHY_CANDIDATE_LINE_LENGTH) continue;
-      // WHY: Never present a clipped line as complete evidence.
-      if (compactLine.length > 240) continue;
-      snippets.push(compactLine);
-      if (snippets.join('\n').length >= maxCharsPerPr) {
-        return boundSnippets(snippets, maxCharsPerPr);
+      for (const sentence of splitLongCandidateLine(line)) {
+        // WHY: Long evidence is kept verbatim apart from edge whitespace; internal
+        // spacing can be meaningful inside Markdown code spans and link syntax.
+        const compactLine =
+          line.length > MAX_WHY_CANDIDATE_LINE_LENGTH
+            ? sentence.trim()
+            : sentence.replace(/\s+/g, ' ').trim();
+        if (compactLine.length < MIN_WHY_CANDIDATE_LINE_LENGTH) continue;
+        // WHY: Never present a clipped line as complete evidence.
+        if (compactLine.length > MAX_WHY_CANDIDATE_LINE_LENGTH) continue;
+        snippets.push(compactLine);
+        if (snippets.join('\n').length >= maxCharsPerPr) {
+          return boundSnippets(snippets, maxCharsPerPr);
+        }
       }
     }
   }

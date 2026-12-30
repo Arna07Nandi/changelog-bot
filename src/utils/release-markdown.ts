@@ -182,6 +182,15 @@ function parseReleaseHeading(line: string): string | undefined {
 }
 
 /**
+ * Read an H2 heading from a raw Markdown line using release-note normalization.
+ * @param line Raw line from release notes.
+ * @returns Heading text, or undefined when the line is not an H2 heading.
+ */
+export function getReleaseH2Heading(line: string): string | undefined {
+  return parseReleaseHeading(normalizeReleaseHeadingLine(line));
+}
+
+/**
  * Collect H2 sections and their lines from a release body.
  * @param body Full release body markdown.
  * @returns Sections preserving their original order.
@@ -206,7 +215,7 @@ export function collectReleaseH2Sections(body: string): RawReleaseSection[] {
     // WHY: Workflow inputs can introduce stray non-text prefixes before
     // headings, so normalize only heading-shaped lines before H2 detection.
     const line = normalizeReleaseHeadingLine(rawLine);
-    const heading = parseReleaseHeading(line);
+    const heading = getReleaseH2Heading(rawLine);
     if (heading) {
       if (currentSection) sections.push(currentSection);
       currentSection = { heading, lines: [] };

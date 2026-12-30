@@ -5,6 +5,7 @@ import type {
   WhyExtractionOutput,
   WhyNote,
 } from '@/types/why.js';
+import { hasSafeInlineMarkdown } from '@/utils/inline-markdown.js';
 
 const CONFIDENCE_RANK = {
   low: 1,
@@ -53,9 +54,15 @@ export function appendWhyPreview(
   notes: readonly WhyNote[],
   whyLabel: string,
 ): string {
-  if (!notes.length) return prBody;
-  const preview = notes
-    .map((note) => `- #${note.prNumber}: ${whyLabel}: ${note.why}`)
+  const safeNotes = notes.filter((note) =>
+    hasSafeInlineMarkdown(normalizeWhyText(note.why)),
+  );
+  if (!safeNotes.length) return prBody;
+  const preview = safeNotes
+    .map(
+      (note) =>
+        `- #${note.prNumber}: ${whyLabel}: ${normalizeWhyText(note.why)}`,
+    )
     .join('\n');
   return `${prBody.trim()}\n\n### WHY preview\n\n${preview}`.trim();
 }
@@ -141,7 +148,7 @@ export function acceptWhyNotes(
 
     const why = normalizeWhyText(providerResult.why);
     // WHY: Clipping a note can remove a qualification or reverse its meaning.
-    if (!why || why.length > 180) continue;
+    if (!why || why.length > 180 || !hasSafeInlineMarkdown(why)) continue;
     notes.push({
       ...providerResult,
       changeId: item.changeId,

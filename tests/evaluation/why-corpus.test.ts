@@ -14,7 +14,7 @@ import { evaluateJevConfidence } from '@/evaluation/why-evaluation.js';
 import type { WhySelectionDiagnostic } from '@/types/why.js';
 
 describe('WHY Evaluation Corpus Calibration (#205)', () => {
-  test('loads 99 benchmark cases (50 baseline + 32 release counterfactual + 15 agent-written + 2 strong release examples) from tests/fixtures/why-corpus.json', () => {
+  test('loads 104 benchmark cases, including five is-kit release cases', () => {
     const fixturePath = path.resolve(
       process.cwd(),
       'tests/fixtures/why-corpus.json',
@@ -22,8 +22,40 @@ describe('WHY Evaluation Corpus Calibration (#205)', () => {
     expect(fs.existsSync(fixturePath)).toBe(true);
 
     const corpus = loadWhyEvaluationCorpus(fixturePath);
-    expect(corpus).toHaveLength(99);
-    expect(WHY_EVALUATION_CORPUS).toHaveLength(99);
+    expect(corpus).toHaveLength(104);
+    expect(WHY_EVALUATION_CORPUS).toHaveLength(104);
+  });
+
+  test('labels the is-kit misses and positive controls from their PR descriptions', () => {
+    const casesById = new Map(
+      WHY_EVALUATION_CORPUS.map((evaluationCase) => [
+        evaluationCase.id,
+        evaluationCase,
+      ]),
+    );
+    const expectedLabels = [
+      ['is-kit-629-boolean-contract-rationale', 629, 0],
+      ['is-kit-630-cross-realm-fallback-rationale', 630, 0],
+      ['is-kit-633-summary-versus-rationale', 633, 1],
+      ['is-kit-603-conditional-field-positive-control', 603, 0],
+      ['is-kit-625-copy-failure-positive-control', 625, 0],
+    ] as const;
+
+    for (const [
+      id,
+      sourcePullRequest,
+      expectedCandidateIndex,
+    ] of expectedLabels) {
+      const evaluationCase = casesById.get(id);
+      expect(evaluationCase?.sourcePullRequest).toBe(sourcePullRequest);
+      expect(evaluationCase?.origin).toBe('real');
+      expect(evaluationCase?.expectedSelectedCandidateIndex).toBe(
+        expectedCandidateIndex,
+      );
+      expect(evaluationCase?.groundTruthContext?.observableEvidence).toContain(
+        `#${sourcePullRequest}`,
+      );
+    }
   });
 
   test('enforces unique IDs and unique PR numbers across all cases', () => {

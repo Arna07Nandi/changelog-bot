@@ -215,6 +215,57 @@ describe('runWhyExtraction', () => {
     ]);
   });
 
+  test('preserves long Markdown Problem evidence through selection, acceptance, and preview', async () => {
+    const selectedProvider = provider();
+    const why =
+      'The guard rejected valid cross-realm objects because the fallback contradicted the shared predicate.';
+    jest.mocked(selectedProvider.extractWhyNotes).mockResolvedValue({
+      items: [{ prNumber: 12, why, confidence: 'high' }],
+    });
+    const firstSentence =
+      'The fallback rejected values returned by `isFallbackPayload("first. Second", payload)` when the input was a valid cross-realm plain object.';
+    const secondSentence =
+      'The [linked report](https://example.test/issues/17?view=full) documents why that rejection broke the public fallback contract.';
+    const fetchPRDetails = jest.fn<FetchPRDetails>(async () => ({
+      status: 'success',
+      data: {
+        number: 12,
+        title: 'Accept cross-realm fallback payloads',
+        body: `## Problem\n\n${firstSentence} ${secondSentence}`,
+        author: 'alice',
+        url: 'https://github.com/octo/repo/pull/12',
+      },
+    }));
+
+    const result = await runWhyExtraction({
+      cli,
+      llm: {
+        new_section_markdown:
+          '### Fixed\n\n- Accept cross-realm fallback payloads [#12](https://github.com/octo/repo/pull/12)',
+        pr_title: 'docs(changelog): 1.2.3',
+        pr_body: 'Generated changelog.',
+      },
+      changelogAiUsed: true,
+      provider: selectedProvider,
+      hasProviderKey: true,
+      owner: 'octo',
+      repo: 'repo',
+      token: 'token',
+      githubApiBase: 'https://api.github.com',
+      fetchPRDetails,
+    });
+
+    const providerInput = jest.mocked(selectedProvider.extractWhyNotes).mock
+      .calls[0]?.[0];
+    expect(providerInput?.items[0]?.candidates).toEqual([
+      firstSentence,
+      secondSentence,
+    ]);
+    expect(result.llm.new_section_markdown).toContain(`  - Why: ${why}`);
+    expect(result.llm.pr_body).toContain(`- #12: Why: ${why}`);
+    expect(result.diagnostics.notesRendered).toBe(1);
+  });
+
   test('skips WHY only when provider fails without fail-on-llm-error', async () => {
     const selectedProvider = provider();
     jest

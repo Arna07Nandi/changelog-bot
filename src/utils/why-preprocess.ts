@@ -32,11 +32,31 @@ const STRONG_CANONICAL_SECTION_NAMES = new Set<WhyCanonicalSectionName>([
 const RATIONALE_MARKER_RE =
   /\b(why|because|so that|in order to|reason|rationale|motivation|to avoid|to prevent|context|problem)\b|,\s*so\b/i;
 const PROBLEM_MARKER_RE =
-  /\b(fix|prevent|avoid|missing|broken|incorrect|regression|failure|bug|issue|risk|support|compatib|performance|leak|crash)\b/i;
+  /\b(fix|prevent|avoid|missing|broken|incorrect|regression|fail(?:ed|ure|s)?|bug|issue|risk|support|compatib|performance|leak(?:ed|s|ing)?|reject(?:ed|s|ing)?|crash)\b/i;
+const CONCRETE_PROBLEM_MARKER_RE =
+  /\b(?:fail(?:ed|ure|s)?|reject(?:ed|s|ing)?|leak(?:ed|s|ing)?|regression(?:s|ary)?)\b/i;
 const ISSUE_REF_RE =
   /(?:fix(?:e[sd])?|close[sd]?|resolve[sd]?)\s+#\d+|https:\/\/github\.com\/[^/\s]+\/[^/\s]+\/issues\/\d+/i;
 const NON_SIGNAL_RE = /\b(changelog|readme|typo|format|lint|refactor only)\b/i;
 const BOT_AUTHOR_RE = /(?:\[bot\]|bot$|renovate|dependabot)/i;
+const WHY_TRUST_SCORE = {
+  highBucket: 9,
+  strongSection: 4,
+  otherSection: 2,
+  explicitSectionLabel: 2,
+  rationaleMarker: 3,
+  problemMarker: 2,
+  rationaleInDescription: 2,
+  issueReference: 1,
+  candidateLength: 1,
+  nonAsciiCandidate: 6,
+  nonSignalPenalty: -2,
+} as const;
+const WHY_TRUST_LENGTH = {
+  rationaleSignal: 60,
+  extendedCandidate: 500,
+  nonAsciiSignal: 40,
+} as const;
 
 // WHY: Reserve a portion of candidate budget for linked issues so voluminous PR descriptions
 // do not starve issue rationale, while still prioritizing explicit PR rationale sections.
@@ -73,7 +93,7 @@ type CandidateEntry = {
 };
 
 function trustBucketForScore(score: number): WhyTrustBucket {
-  if (score >= 9) return 'high';
+  if (score >= WHY_TRUST_SCORE.highBucket) return 'high';
   if (score >= WHY_MIN_MODEL_TRUST_SCORE) return 'medium';
   if (score > 0) return 'low';
   return 'none';
@@ -101,6 +121,7 @@ function scoreCandidateMaterial(
   sections: ExtractedSection[],
   candidates: string[],
   body: string,
+  retainedProblemCandidates: string[],
 ): number {
   const candidateText = candidates.join('\n');
   let score = 0;
@@ -108,29 +129,40 @@ function scoreCandidateMaterial(
   if (
     sections.some((section) => STRONG_CANONICAL_SECTION_NAMES.has(section.name))
   ) {
-    score += 4;
+    score += WHY_TRUST_SCORE.strongSection;
   } else if (sections.length > 0) {
-    score += 2;
+    score += WHY_TRUST_SCORE.otherSection;
   }
   if (
     sections.some(
       (section) =>
-        section.source === 'label-block' &&
-        STRONG_CANONICAL_SECTION_NAMES.has(section.name),
+        STRONG_CANONICAL_SECTION_NAMES.has(section.name) &&
+        (section.source === 'label-block' ||
+          (section.source === 'inline-label' && section.name === 'problem')),
     )
   ) {
-    score += 2;
+    score += WHY_TRUST_SCORE.explicitSectionLabel;
   }
   const hasInlineWhyLabel = sections.some(
     (section) => section.name === 'why' && section.source === 'inline-label',
   );
+  const hasProblemSection = sections.some(
+    (section) => section.name === 'problem',
+  );
   // WHY: Inline labels are removed from candidate text, so retain their
   // explicit rationale signal for trust scoring.
-  const hasRationaleMarker =
-    RATIONALE_MARKER_RE.test(candidateText) || hasInlineWhyLabel;
   const hasProblemMarker = PROBLEM_MARKER_RE.test(candidateText);
-  if (hasRationaleMarker) score += 3;
-  if (hasProblemMarker) score += 2;
+  const hasConcreteProblemMarker = CONCRETE_PROBLEM_MARKER_RE.test(
+    retainedProblemCandidates.join('\n'),
+  );
+  // WHY: A canonical Problem section plus a concrete failure, leak, or rejection
+  // describes the reason for a change even when the author never writes "because".
+  const hasRationaleMarker =
+    RATIONALE_MARKER_RE.test(candidateText) ||
+    hasInlineWhyLabel ||
+    (hasProblemSection && hasConcreteProblemMarker);
+  if (hasRationaleMarker) score += WHY_TRUST_SCORE.rationaleMarker;
+  if (hasProblemMarker) score += WHY_TRUST_SCORE.problemMarker;
   // WHY: Description prose must explicitly signal rationale. An inline Why
   // label is equally explicit even though container extraction removes its
   // Description parent.
@@ -139,20 +171,27 @@ function scoreCandidateMaterial(
     (hasInlineWhyLabel ||
       sections.some((section) => section.name === 'description'))
   ) {
-    score += 2;
+    score += WHY_TRUST_SCORE.rationaleInDescription;
   }
-  if (ISSUE_REF_RE.test(body)) score += 1;
-  if (candidateText.length >= 60) score += 1;
-  if (candidateText.length > 500) score += 1;
-  if (containsNonAscii(candidateText) && candidateText.length >= 40) {
-    score += 6;
+  if (ISSUE_REF_RE.test(body)) score += WHY_TRUST_SCORE.issueReference;
+  if (candidateText.length >= WHY_TRUST_LENGTH.rationaleSignal) {
+    score += WHY_TRUST_SCORE.candidateLength;
+  }
+  if (candidateText.length > WHY_TRUST_LENGTH.extendedCandidate) {
+    score += WHY_TRUST_SCORE.candidateLength;
+  }
+  if (
+    containsNonAscii(candidateText) &&
+    candidateText.length >= WHY_TRUST_LENGTH.nonAsciiSignal
+  ) {
+    score += WHY_TRUST_SCORE.nonAsciiCandidate;
   }
   if (
     NON_SIGNAL_RE.test(candidateText) &&
     !hasRationaleMarker &&
     !hasProblemMarker
   ) {
-    score -= 2;
+    score += WHY_TRUST_SCORE.nonSignalPenalty;
   }
 
   return Math.max(score, 0);
@@ -405,11 +444,18 @@ export function preprocessWhyPrBody(
   );
   const combinedSections = [...effectivePrSections, ...effectiveIssueSections];
   const combinedBodyForScoring = `${body}\n${issueEntries.map((e) => e.text).join('\n')}`;
+  const retainedProblemCandidates = boundedEntries
+    .filter(
+      ({ entry }) =>
+        entry.origin.kind === 'pr' && entry.origin.section?.name === 'problem',
+    )
+    .map(({ text }) => text);
 
   const trustScore = scoreCandidateMaterial(
     combinedSections,
     candidates,
     combinedBodyForScoring,
+    retainedProblemCandidates,
   );
   const trustBucket = trustBucketForScore(trustScore);
   const requiresHighConfidence =
