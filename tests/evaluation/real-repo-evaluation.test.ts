@@ -1108,7 +1108,11 @@ describe('compareDeterminismRuns', () => {
       '==== DRY RUN (no PR) ====',
       JSON.stringify({
         provider: 'openai',
-        fallbackReasons: ['authorization=super-secret', 'fallback okay'],
+        fallbackReasons: [
+          'authorization=super-secret',
+          'fallback okay',
+          'ghp_123456789012345678901234567890',
+        ],
         metadata: {
           totalLookups: 3,
           successfulLookups: 2,
@@ -1128,7 +1132,11 @@ describe('compareDeterminismRuns', () => {
 
     expect(diagnostics).toEqual({
       diagnosticsParseStatus: 'parsed',
-      fallbackReasons: ['authorization=[REDACTED]', 'fallback okay'],
+      fallbackReasons: [
+        'authorization=[REDACTED]',
+        'fallback okay',
+        '[REDACTED]',
+      ],
       metadata: {
         totalLookups: 3,
         successfulLookups: 2,
@@ -1139,6 +1147,7 @@ describe('compareDeterminismRuns', () => {
     });
     expect(JSON.stringify(diagnostics)).not.toContain('super-secret');
     expect(JSON.stringify(diagnostics)).not.toContain('never persist');
+    expect(JSON.stringify(diagnostics)).not.toContain('ghp_123456789');
   });
 
   test('parses JSON reports with both release and no-changes CLI output formats', () => {
