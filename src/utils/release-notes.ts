@@ -30,7 +30,9 @@ const COMPARE_RANGE_REF_COUNT = 2;
 const PR_URL_RE = /https?:\/\/\S+\/pull\/(\d+)/;
 const PR_REF_RE = /\(#?(\d+)\)|#(\d+)/;
 const AUTHOR_SUFFIX_RE = /\s+by\s+@([A-Za-z0-9_-]+(?:\[bot\])?)\s*$/i;
-const TRAILING_BY_IN_RE = /\s*(by|in)\s*$/i;
+const TRAILING_AUTHOR_CONNECTORS_RE =
+  /(\s+by\s+@[A-Za-z0-9_-]+(?:\[bot\])?)(?:\s+(?:by|in))+\s*$/i;
+const TRAILING_PR_CONNECTOR_RE = /\s+in\s*$/i;
 const TYPOGRAPHIC_APOSTROPHE_RE = /[’`´]/g;
 const HTML_COMMENT_LINE_RE = /^\s*<!--.*-->\s*$/;
 const COLLAPSE_WHITESPACE_RE = /\s+/g;
@@ -45,11 +47,12 @@ function stripBulletPrefix(input: string): string {
 }
 
 function stripTrailingByIn(input: string): string {
-  let trimmed = input.trim();
-  while (TRAILING_BY_IN_RE.test(trimmed)) {
-    trimmed = trimmed.replace(TRAILING_BY_IN_RE, '').trim();
-  }
-  return trimmed;
+  // WHY: Only remove connector noise following a recognizable author suffix.
+  // A trailing `by` can be part of a title; `in` alone is the PR connector.
+  const trimmed = input.trim();
+  return trimmed
+    .replace(TRAILING_AUTHOR_CONNECTORS_RE, '$1')
+    .replace(TRAILING_PR_CONNECTOR_RE, '');
 }
 
 function extractAuthor(text: string): { author?: string; text: string } {
@@ -127,7 +130,10 @@ function parseReleaseLine(
   // when GitHub places author attribution before the link.
   const textWithoutPr = pr ? stripTrailingByIn(extractedText) : extractedText;
   const { author, text: authorStripped } = extractAuthor(textWithoutPr);
-  const rawTitle = stripTrailingByIn(authorStripped);
+  const rawTitle =
+    pr && author
+      ? authorStripped.replace(TRAILING_PR_CONNECTOR_RE, '')
+      : authorStripped;
   const title = stripConventionalPrefix(rawTitle);
   if (!title) return undefined;
   return { title, rawTitle, author, pr, url };
