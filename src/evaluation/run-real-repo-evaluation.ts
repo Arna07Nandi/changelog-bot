@@ -529,7 +529,7 @@ export function resolveCaseRepository(
   }
 
   try {
-    // WHY: Fetch both pinned commits (only tags) so previous-tag detection and
+    // WHY: Fetch both pinned commits (not only tags) so previous-tag detection and
     // compare-link generation can walk real ancestry instead of a one-commit shallow tip.
     execFileSync(
       'git',
